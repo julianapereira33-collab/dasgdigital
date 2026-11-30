@@ -2,6 +2,8 @@
 // da cliente pela função quiz_responder() no banco (só preenchem o que estiver vazio).
 // Mudar texto/ordem aqui é seguro; mudar um id (ficha) exige mudar a função SQL também.
 
+import { QUIZ_RAIOX } from './quizRaioX.js';
+
 export const BUCKET_ANEXOS = 'quiz-anexos';
 
 const QUIZ_COMPLETO = [
@@ -162,13 +164,34 @@ const QUIZ_MPS = [...QUIZ_COMPLETO.slice(0, -1), {
   ],
 }, QUIZ_COMPLETO[QUIZ_COMPLETO.length - 1]];
 
-export const QUIZ_POR_TIPO = { completo: QUIZ_COMPLETO, consultivo: QUIZ_CONSULTIVO, tecido: QUIZ_TECIDO, orcamento: QUIZ_ORCAMENTO, mps: QUIZ_MPS };
-export const QUIZ_SECOES = QUIZ_COMPLETO; // compatibilidade: o quiz completo
-export const secoesDoQuiz = (tipo) => QUIZ_POR_TIPO[tipo] || QUIZ_COMPLETO;
+const QUIZ_CERIMONIAL = [
+  { id: 'dia_cer', titulo: 'O dia do evento', intro: 'Para eu acompanhar você com tranquilidade.',
+    perguntas: [
+      { id: 'data_evento', tipo: 'data', label: 'Data do evento' },
+      { id: 'horario_evento', tipo: 'texto', label: 'Horário de início do evento' },
+      { id: 'local_arrumar', tipo: 'texto', label: 'Onde você vai se arrumar (endereço)' },
+      { id: 'local_evento', tipo: 'texto', label: 'Local do evento (nome e cidade)' },
+      { id: 'papel', tipo: 'texto', label: 'Qual será o seu papel no evento?' },
+      { id: 'look_dia', tipo: 'anexo', label: 'O que você vai usar? Anexe fotos e/ou descreva (vestido, sapato, acessórios).' },
+      { id: 'observacoes', tipo: 'longo', label: 'Em que você mais precisa de ajuda nesse dia?' },
+    ] },
+];
+
+// Estilista Express e My Personal Stylist incluem o Raio X: um questionário só, sem repetir pergunta.
+// As perguntas do Raio X entram antes da última seção ("Para fechar").
+function unirComRaioX(base) {
+  const vistos = new Set(base.flatMap(s => s.perguntas.map(p => p.id)));
+  const extras = QUIZ_RAIOX.map(s => ({ ...s, perguntas: s.perguntas.filter(p => !vistos.has(p.id)) })).filter(s => s.perguntas.length);
+  return [...base.slice(0, -1), ...extras, base[base.length - 1]];
+}
+
+export const QUIZ_POR_TIPO = { completo: unirComRaioX(QUIZ_COMPLETO), consultivo: QUIZ_CONSULTIVO, tecido: QUIZ_TECIDO, orcamento: QUIZ_ORCAMENTO, mps: unirComRaioX(QUIZ_MPS), raiox: QUIZ_RAIOX, cerimonial: QUIZ_CERIMONIAL };
+export const QUIZ_SECOES = QUIZ_POR_TIPO.completo; // compatibilidade: o quiz completo
+export const secoesDoQuiz = (tipo) => QUIZ_POR_TIPO[tipo] || QUIZ_POR_TIPO.completo;
 // todas as seções de todos os quizzes, sem repetir pergunta (para exibir o briefing de qualquer um)
 export function secoesParaBriefing() {
   const vistos = new Set();
-  return [...QUIZ_MPS, ...QUIZ_CONSULTIVO, ...QUIZ_TECIDO, ...QUIZ_ORCAMENTO].map(sec => ({ ...sec, perguntas: sec.perguntas.filter(p => { if (vistos.has(p.id)) return false; vistos.add(p.id); return true; }) })).filter(sec => sec.perguntas.length);
+  return [...QUIZ_MPS, ...QUIZ_CONSULTIVO, ...QUIZ_TECIDO, ...QUIZ_ORCAMENTO, ...QUIZ_RAIOX, ...QUIZ_CERIMONIAL].map(sec => ({ ...sec, perguntas: sec.perguntas.filter(p => { if (vistos.has(p.id)) return false; vistos.add(p.id); return true; }) })).filter(sec => sec.perguntas.length);
 }
 
 // Perguntas de versões anteriores do quiz: quem já respondeu continua com essas respostas visíveis no briefing.

@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabaseClient.js';
 import { enviarWhatsApp, whatsappConfigurado } from '../lib/whatsapp.js';
 import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Drawer, Campo, Aviso, erroDeSchema, fmtDate, fmtDateTime } from './ui.jsx';
 import { TODAS_PERGUNTAS, respostaLegivel } from './quizConsultoria.js';
+import Upsell from './Upsell.jsx';
 
 // Gestão dos infoprodutos (Raio X do Estilo, Minha Paleta): catálogo, banco de clientes, respostas,
 // o que foi gerado, entregas e remarketing. Os funis (quiz + n8n) gravam aqui pela função infoproduto_registrar().
@@ -234,6 +235,7 @@ export default function Infoprodutos({ clientes = [], onRecarregar, onNavegar })
               {Object.entries(sel.respostas).map(([k, v]) => { const p = TODAS_PERGUNTAS.find(x => x.id === k); return <div key={k} style={{ marginBottom: 6 }}><b>{p?.label || k}:</b> {p ? respostaLegivel(p, v) : (typeof v === 'object' ? JSON.stringify(v) : String(v))}</div>; })}
             </div>
           </>}
+          {produtos.find(p => p.id === sel.produto_id)?.slug === 'raio_x' && ['comprou', 'entregue', 'quiz_respondido'].includes(sel.status) && <div style={{ marginBottom: 14 }}><Upsell cliente={sel} ofertas={['paleta']} /></div>}
           <Campo label="Resultado gerado (o que foi entregue)" type="textarea" rows={8} value={sel.resultado} onChange={v => setSel(s => ({ ...s, resultado: v }))} />
           <Campo label="Canal da entrega" value={sel.entrega_canal} onChange={v => setSel(s => ({ ...s, entrega_canal: v }))} options={[{ value: 'whatsapp', label: 'WhatsApp' }, { value: 'e-mail', label: 'E-mail' }, { value: 'whatsapp + e-mail', label: 'WhatsApp + e-mail' }]} />
           <Campo label="Remarketing" value={sel.remarketing_status || 'nao'} onChange={v => setSel(s => ({ ...s, remarketing_status: v }))} options={Object.entries(REMK).map(([k, v]) => ({ value: k, label: v.label }))} />

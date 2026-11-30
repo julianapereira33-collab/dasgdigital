@@ -8,6 +8,9 @@ import { gerarMeet, meetConfigurado } from '../lib/meet.js';
 import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Campo, Aviso, fmtDate, fmtDateTime, erroDeSchema } from './ui.jsx';
 import Arquivos from './Arquivos.jsx';
 import MateriaisOS from './MateriaisOS.jsx';
+import LinksServicos from './LinksServicos.jsx';
+import DadosComplementares from './DadosComplementares.jsx';
+import Upsell, { ofertasDaOS } from './Upsell.jsx';
 
 const ANOTACOES_VAZIAS = { estilo: '', referencias: '', tecidos_cores: '', silhueta: '', detalhes: '', restricoes: '', orcamento_disc: '', proximos_passos: '' };
 const msgErro = (e) => erroDeSchema(e) ? 'Falta aplicar a migração 20261102000000 no Supabase. ' + e.message : (e.message || String(e));
@@ -156,7 +159,16 @@ export default function Consultoria({ clientes, os, quizEnvios, agenda = [], onR
       </div>
       {aviso && <Aviso tipo="ok">{aviso}</Aviso>}
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
-      <TabBar active={aba} onChange={setAba} tabs={[{ id: 'acompanhamento', label: 'Acompanhamento' }, { id: 'sessao', label: 'Sessão ao vivo' }]} />
+      <TabBar active={aba} onChange={setAba} tabs={[{ id: 'acompanhamento', label: 'Acompanhamento' }, { id: 'sessao', label: 'Sessão ao vivo' }, { id: 'links', label: 'Links e cortesia' }]} />
+
+      {aba === 'links' && <LinksServicos clientes={clientes} clienteInicial={osSel?.cliente_id || ''} onRecarregar={onRecarregar} onNavegar={onNavegar} />}
+      {aba === 'sessao' && osSel && (
+        <>
+          <div style={{ marginBottom: 12 }}><Upsell cliente={cli} ofertas={ofertasDaOS(osSel)} /></div>
+          {['completo', 'my_personal_stylist'].includes(osSel.tipo_atendimento || 'completo') && <Aviso tipo="info">O dossiê é gerado depois que você finalizar a consultoria, unindo o questionário (com o Raio X) e as suas anotações.</Aviso>}
+          <DadosComplementares clienteId={osSel.cliente_id} />
+        </>
+      )}
 
       {aba === 'acompanhamento' && (
         <div style={{ display: 'grid', gridTemplateColumns: verBriefing ? 'minmax(0,1fr) 380px' : '1fr', gap: 20, alignItems: 'start' }}>

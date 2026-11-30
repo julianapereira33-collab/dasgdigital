@@ -20,6 +20,13 @@ export const SECOES_DOSSIE = [
   ['detalhes', 'Detalhes e acabamentos', 'textarea'],
   ['referencias', 'Referências', 'textarea'],
   ['producao', 'Observações para a produção', 'textarea'],
+  ['autoconhecimento', 'Autoconhecimento', 'textarea'],
+  ['estilo_pessoal', 'Estilo pessoal', 'textarea'],
+  ['biotipo', 'Biotipo e proporções', 'textarea'],
+  ['posicionamento', 'Posicionamento de imagem', 'textarea'],
+  ['guarda_roupa', 'Guarda-roupa (My Personal Stylist)', 'textarea'],
+  ['tecnicas', 'Técnicas e harmonização (My Personal Stylist)', 'textarea'],
+  ['roteiro_imagem', 'Roteiro de imagem (My Personal Stylist)', 'textarea'],
 ];
 const MEDIDAS = TODAS_MEDIDAS;
 const msgErro = (e) => erroDeSchema(e) ? 'Falta aplicar a migração 20261104000000 no Supabase. ' + e.message : (e.message || String(e));

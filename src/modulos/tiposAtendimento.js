@@ -2,16 +2,16 @@
 // "cobra" = tem pagamento antes do atendimento. Os tipos antigos continuam válidos para OS já criadas.
 export const TIPOS_ATENDIMENTO = {
   completo: {
-    label: 'Estilista com Ju Pereira', preco: 397, cobra: true, quiz: 'completo', pagamento: 'da Estilista com Ju Pereira',
+    label: 'Estilista Express', preco: 397, cobra: true, quiz: 'completo', pagamento: 'do Estilista Express',
     duracao: 'Online (apoio de IA + 30 min com a Ju) ou presencial',
-    inclui: ['Questionário aprofundado + videochamada de 30 min com a Ju', 'Análise de biotipo, estilo, colorimetria e dress code', 'Criação do vestido com técnicas de harmonização', 'Croqui, dossiê e ficha técnica do vestido', 'Orçamento para confecção', 'Fechando o vestido: benefício My Personal Stylist completo, sem cobrança adicional'],
+    inclui: ['Para uma ocasião específica', 'Raio X do Estilo incluso, no mesmo questionário', 'Videochamada de 30 min com a Ju (ou presencial)', 'Biotipo, estilo, colorimetria e dress code', 'Criação, croqui, dossiê e ficha técnica do vestido', 'Orçamento para confecção'],
   },
   consultivo: {
-    label: 'Curadoria Consultiva', preco: 147, cobra: true, quiz: 'consultivo', pagamento: 'da Curadoria Consultiva',
-    inclui: ['Questionário objetivo do evento e do vestido', 'Interpretação das referências e orientação de modelo', '1 croqui e 1 proposta', 'Orçamento para confecção'],
+    label: 'My Consultora', preco: 147, cobra: true, quiz: 'consultivo', pagamento: 'da My Consultora',
+    inclui: ['Atendimento e criação', 'Questionário do evento e do vestido', '1 croqui e 1 proposta', 'Orçamento para confecção', 'Não inclui Raio X nem dossiê'],
   },
   orcamento: {
-    label: 'Orçamento Couture (gratuito)', preco: 0, cobra: false, quiz: 'orcamento', pagamento: 'do orçamento',
+    label: 'My Orçamento (gratuito)', preco: 0, cobra: false, quiz: 'orcamento', pagamento: 'do orçamento',
     inclui: ['Para quem já tem foto, desenho ou referência do vestido', 'Avaliação de viabilidade e orçamento'],
   },
   orientacao_tecido: {
@@ -19,13 +19,13 @@ export const TIPOS_ATENDIMENTO = {
     inclui: ['Orientação de tecido, caimento e estrutura (na Das G Tissu)', 'Estimativa de metragem', 'Croqui simplificado e harmonização'],
   },
   cerimonial: {
-    label: 'Stylist Cerimonial', preco: 497, cobra: true, quiz: null, pagamento: 'do Stylist Cerimonial',
+    label: 'Stylist Cerimonial', preco: 497, cobra: true, quiz: 'cerimonial', pagamento: 'do Stylist Cerimonial',
     duracao: '2 horas, do salão até a entrada do evento',
     inclui: ['Acompanhamento no dia do evento, enquanto ela se arruma e se veste', 'Leva a cliente até a entrada (não permanece no evento)'],
   },
   my_personal_stylist: {
     label: 'My Personal Stylist (pacote VIP)', preco: 947, cobra: true, quiz: 'mps', pagamento: 'do My Personal Stylist',
-    inclui: ['Raio X do Estilo + Minha Paleta + Estilista com Ju Pereira', 'Curadoria de acessórios, cabelo e make'],
+    inclui: ['Consultoria de imagem e guarda-roupa', 'Raio X do Estilo incluso, no mesmo questionário', 'Minha Paleta inclusa', 'Técnicas e harmonização, dossiê completo e roteiro de imagem', 'Orientação de acessórios, cabelo e make'],
   },
   // tipos antigos (OS já existentes): seguem funcionando, não aparecem para novas OS
   consultoria_express: { label: 'Consultoria Express (antigo)', legado: true, preco: 297, cobra: true, quiz: 'completo', pagamento: 'da consultoria' },

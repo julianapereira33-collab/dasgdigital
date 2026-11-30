@@ -5,10 +5,12 @@ import { secoesDoQuiz } from './modulos/quizConsultoria.js';
 import { CampoAnexo } from './modulos/AnexosQuiz.jsx';
 
 const dourado = '#c4a45a';
-const TITULO_POR_TIPO = { completo: 'Estilista com Ju Pereira · Questionário', consultivo: 'Curadoria Consultiva · Questionário', orcamento: 'Orçamento Couture', mps: 'My Personal Stylist · Questionário', tecido: 'My Curadoria de Tecidos' };
+const TITULO_POR_TIPO = { completo: 'Estilista Express · Questionário', consultivo: 'My Consultora · Questionário', orcamento: 'My Orçamento', mps: 'My Personal Stylist · Questionário', raiox: 'Raio X do Estilo · Questionário', tecido: 'My Curadoria de Tecidos', cerimonial: 'Stylist Cerimonial · Questionário' };
 const chaveRascunho = (t) => 'dasg_quiz_' + t;
 
-export default function QuizPublico({ token }) {
+export default function QuizPublico({ token, modo }) {
+  const rpcObter = modo === 'raiox' ? 'raiox_quiz_obter' : 'quiz_obter';
+  const rpcResponder = modo === 'raiox' ? 'raiox_quiz_responder' : 'quiz_responder';
   const [estado, setEstado] = useState('carregando'); // carregando | invalido | pronto | enviado | erro
   const [nome, setNome] = useState('');
   const [tipoQuiz, setTipoQuiz] = useState('completo');
@@ -16,19 +18,21 @@ export default function QuizPublico({ token }) {
   const [passo, setPasso] = useState(0);
   const [enviando, setEnviando] = useState(false);
   const [msgErro, setMsgErro] = useState('');
+  const [precisaContato, setPrecisaContato] = useState(false);
 
   useEffect(() => {
     let vivo = true;
     (async () => {
-      const { data, error } = await supabase.rpc('quiz_obter', { p_token: token });
+      const { data, error } = await supabase.rpc(rpcObter, { p_token: token });
       if (!vivo) return;
       if (error) { setEstado('erro'); setMsgErro(error.message); return; }
       if (!data) { setEstado('invalido'); return; }
-      setNome(data.nome || ''); setTipoQuiz(data.tipo_quiz || 'completo');
+      setNome(data.nome || ''); setTipoQuiz(modo === 'raiox' ? 'raiox' : (data.tipo_quiz || 'completo'));
       if (data.status === 'respondido') { setEstado('enviado'); return; }
       let rascunho = {};
       try { rascunho = JSON.parse(localStorage.getItem(chaveRascunho(token)) || '{}'); } catch { /* sem storage: segue em branco */ }
       setResp({ ...(data.respostas || {}), ...rascunho });
+      setPrecisaContato(!!data.precisa_contato);
       setEstado('pronto');
     })();
     return () => { vivo = false; };
@@ -42,9 +46,12 @@ export default function QuizPublico({ token }) {
     });
   }
 
+  const contatoOk = () => !precisaContato || ((resp.contato_nome || '').trim().length > 1 && (resp.contato_whatsapp || '').replace(/\D/g, '').length >= 10);
+
   async function enviar() {
+    if (!contatoOk()) { setMsgErro('Informe seu nome e WhatsApp com DDD (na primeira etapa) para a Juliana receber suas respostas.'); return; }
     setEnviando(true); setMsgErro('');
-    const { data, error } = await supabase.rpc('quiz_responder', { p_token: token, p_respostas: resp });
+    const { data, error } = await supabase.rpc(rpcResponder, { p_token: token, p_respostas: resp });
     setEnviando(false);
     if (error || !data?.ok) { setMsgErro(error?.message || 'Não consegui enviar agora. Tente de novo em instantes.'); return; }
     try { localStorage.removeItem(chaveRascunho(token)); } catch { /* ignora */ }
@@ -68,7 +75,7 @@ export default function QuizPublico({ token }) {
     <div style={{ textAlign: 'center', paddingTop: 40 }}>
       <div style={{ fontSize: 44 }}>✨</div>
       <h2 style={{ margin: '12px 0 8px' }}>Obrigada{nome ? ', ' + nome.split(' ')[0] : ''}!</h2>
-      <p style={{ color: '#4b5563' }}>Suas respostas chegaram. A Juliana vai usá-las para preparar a nossa conversa e criar uma peça com a sua cara.</p>
+      <p style={{ color: '#4b5563' }}>Suas respostas chegaram. {tipoQuiz === 'cerimonial' ? 'A Juliana vai usá-las para organizar o seu dia.' : modo === 'raiox' ? 'A Ju vai preparar o seu Raio X do Estilo e você recebe o dossiê por e-mail e WhatsApp.' : 'A Juliana vai usá-las para preparar a nossa conversa e criar uma peça com a sua cara.'}</p>
     </div>
   );
 
@@ -86,6 +93,13 @@ export default function QuizPublico({ token }) {
       {passo === 0 && nome && <p style={{ margin: '0 0 14px', fontSize: 17 }}>Olá, <b>{nome.split(' ')[0]}</b>! Responda no seu tempo — leva poucos minutos.</p>}
       <h2 style={{ margin: '0 0 4px' }}>{secao.titulo}</h2>
       <p style={{ color: '#6b7280', margin: '0 0 18px', fontSize: 14 }}>{secao.intro}</p>
+
+      {precisaContato && passo === 0 && [['contato_nome', 'Seu nome completo', 'text'], ['contato_whatsapp', 'Seu WhatsApp com DDD', 'tel']].map(([id, label, tipo]) => (
+        <div key={id} style={{ marginBottom: 20 }}>
+          <label style={{ display: 'block', fontWeight: 600, fontSize: 14, marginBottom: 8 }}>{label}</label>
+          <input type={tipo} value={resp[id] || ''} onChange={e => mudar(id, e.target.value)} style={campoBase} />
+        </div>
+      ))}
 
       {secao.perguntas.map(p => (
         <div key={p.id} style={{ marginBottom: 20 }}>
@@ -111,7 +125,7 @@ export default function QuizPublico({ token }) {
       {msgErro && <p style={{ color: '#b91c1c', fontSize: 14 }}>{msgErro}</p>}
       <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
         {passo > 0 && <button type="button" onClick={() => { setPasso(passo - 1); window.scrollTo(0, 0); }} style={{ flex: 1, padding: 13, borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>Voltar</button>}
-        {!ultimo && <button type="button" onClick={() => { setPasso(passo + 1); window.scrollTo(0, 0); }} style={{ flex: 2, padding: 13, borderRadius: 8, border: 'none', background: '#111', color: dourado, fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>Continuar</button>}
+        {!ultimo && <button type="button" onClick={() => { if (!contatoOk()) { setMsgErro('Informe seu nome e WhatsApp com DDD para continuar.'); return; } setMsgErro(''); setPasso(passo + 1); window.scrollTo(0, 0); }} style={{ flex: 2, padding: 13, borderRadius: 8, border: 'none', background: '#111', color: dourado, fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>Continuar</button>}
         {ultimo && <button type="button" disabled={enviando} onClick={enviar} style={{ flex: 2, padding: 13, borderRadius: 8, border: 'none', background: dourado, color: '#fff', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>{enviando ? 'Enviando...' : 'Enviar respostas'}</button>}
       </div>
     </>
