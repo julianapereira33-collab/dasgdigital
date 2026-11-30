@@ -13,6 +13,7 @@ import ProvasOS from './modulos/Provas.jsx';
 import PedidosVenda from './modulos/PedidosVenda.jsx';
 import Processos from './modulos/Processos.jsx';
 import CriacaoOS from './modulos/Criacao.jsx';
+import Tecidos from './modulos/Tecidos.jsx';
 import React, { useState, useRef, useEffect } from 'react';
 import { supabase } from './lib/supabaseClient.js';
 import CadastroProduto from './modulos/CadastroProduto.jsx';
@@ -1448,6 +1449,7 @@ export default function DasGCRM() {
     { id: 'feedback', label: 'Feedback' },
     { id: 'relatorios', label: 'Relatórios' },
     { id: 'produtos', label: 'Cadastro de Produto', dot: produtos.filter(p => (p.status_geral || 'em_aprovacao') === 'em_aprovacao').length },
+    { id: 'tecidos', label: 'Tecidos (planilha)' },
   ];
   const GRUPOS = [
     { titulo: 'Painel', ids: ['dashboard', 'central', 'fluxo', 'tarefas'] },
@@ -1457,7 +1459,7 @@ export default function DasGCRM() {
     { titulo: '4 · Orçamento e Venda', ids: ['orcamentos', 'pedidosvenda'] },
     { titulo: '5 · Ordem de Serviço', ids: ['os', 'provas', 'compras'] },
     { titulo: 'Gestão', ids: ['processos', 'financeiro', 'marketing', 'feedback', 'relatorios'] },
-    { titulo: 'Catálogo', ids: ['produtos'] },
+    { titulo: 'Catálogo', ids: ['produtos', 'tecidos'] },
   ].map(g => ({ ...g, itens: g.ids.map(id => nav.find(n => n.id === id)).filter(Boolean) }));
 
   const renderPagina = () => {
@@ -1468,6 +1470,7 @@ export default function DasGCRM() {
       case 'produtos': return <CadastroProduto produtos={produtos} produtoFotos={produtoFotos} produtoVariantes={produtoVariantes}
         onAprovar={aprovarProduto} onRefazerFotos={refazerFotosProduto} onSalvarProduto={salvarProduto}
         onSalvarVariante={salvarVariante} onRemoverVariante={removerVariante} onEscolherMosaico={escolherMosaico} />;
+      case 'tecidos': return <Tecidos />;
       case 'dashboard': return <Painel os={os} clientes={clientes} leads={leads} agenda={agenda} provas={provas} quizEnvios={quizEnvios} tarefas={tarefas} produtos={produtos} onNavegar={setPagina} onAbrirOS={abrirOS} />;
       case 'agenda': return <AgendaTarefas agenda={agenda} tarefas={tarefas} clientes={clientes} os={os} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={setPagina} />;
       case 'tarefas': return <CentralTarefas tarefas={tarefas} clientes={clientes} onRecarregar={recarregar} />;
