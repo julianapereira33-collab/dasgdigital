@@ -1,6 +1,7 @@
 ﻿import { ETAPAS, SLUGS_ETAPA, FASES_FLUXO, TOTAL_ETAPAS } from './lib/etapas.js';
 import AssistenteChat from './modulos/AssistenteChat.jsx';
-import CentralTarefas, { TarefasPorAgenda, AGENDAS } from './modulos/CentralTarefas.jsx';
+import Painel from './modulos/Painel.jsx';
+import CentralTarefas, { AGENDAS } from './modulos/CentralTarefas.jsx';
 import Atendimento from './modulos/Atendimento.jsx';
 import OrdemServico from './modulos/OrdemServico.jsx';
 import Cadastros from './modulos/Cadastros.jsx';
@@ -443,107 +444,6 @@ function StatusBadge({ statusIdx }) {
   const s = STATUS_OS[statusIdx - 1] || STATUS_OS[0];
   return <Badge label={s.label} color={s.cor} />;
 }
-
-// ── MÓDULO: DASHBOARD ─────────────────────────────────────
-function Dashboard({ clientes, os, agenda, tarefas, pedidos, contasPagar, onNavegar }) {
-  const hoje = new Date();
-  const agendaHoje = agenda.filter(a => new Date(a.data).toDateString() === hoje.toDateString());
-  const osParadas = os.filter(o => {
-    const dias = (hoje - new Date(o.ultima_atualizacao)) / (1000 * 60 * 60 * 24);
-    return dias >= 14 && o.status_idx < TOTAL_ETAPAS;
-  });
-  const receitaTotal = pedidos.reduce((acc, p) => acc + p.parcelas.filter(x => x.status === 'recebido').reduce((a, x) => a + x.valor, 0), 0);
-  const receitaPendente = pedidos.reduce((acc, p) => acc + p.parcelas.filter(x => x.status === 'pendente').reduce((a, x) => a + x.valor, 0), 0);
-  const tarefasPend = tarefas.filter(t => t.status !== 'concluida');
-  const contasPend = contasPagar.filter(c => c.status === 'pendente');
-
-  return (
-    <div>
-      <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 6 }}>Dashboard</h1>
-      <p style={{ color: '#6b7280', marginBottom: 24 }}>Visão geral da DAS G — {hoje.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-
-      <TarefasPorAgenda tarefas={tarefas} onAbrir={() => onNavegar?.('tarefas')} />
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, marginBottom: 24 }}>
-        {[
-          { label: 'Receita recebida', valor: fmt(receitaTotal), cor: '#22c55e' },
-          { label: 'A receber', valor: fmt(receitaPendente), cor: '#f59e0b' },
-          { label: 'Clientes ativos', valor: clientes.length, cor: '#6366f1' },
-          { label: 'OS em andamento', valor: os.filter(o => o.status_idx < TOTAL_ETAPAS).length, cor: '#c4a45a' },
-        ].map((m, i) => (
-          <Card key={i} style={{ borderTop: `4px solid ${m.cor}` }}>
-            <div style={{ fontSize: 24, fontWeight: 700, color: m.cor }}>{m.valor}</div>
-            <div style={{ fontSize: 13, color: '#6b7280', marginTop: 4 }}>{m.label}</div>
-          </Card>
-        ))}
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
-        <Card>
-          <h3 style={{ fontWeight: 700, marginBottom: 14 }}>Agenda de hoje</h3>
-          {agendaHoje.length === 0 ? (
-            <div style={{ color: '#9ca3af', fontSize: 14 }}>Sem eventos hoje</div>
-          ) : agendaHoje.map(a => (
-            <div key={a.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #f3f4f6' }}>
-              <div style={{ width: 6, height: 6, borderRadius: '50%', background: a.cor, flexShrink: 0 }} />
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{a.cliente}</div>
-                <div style={{ fontSize: 12, color: '#6b7280' }}>{new Date(a.data).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · {a.tipo}</div>
-              </div>
-            </div>
-          ))}
-        </Card>
-
-        <Card>
-          <h3 style={{ fontWeight: 700, marginBottom: 14 }}>Tarefas pendentes</h3>
-          {tarefasPend.slice(0, 5).map(t => (
-            <div key={t.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #f3f4f6' }}>
-              <div style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: t.prioridade === 'alta' ? '#ef4444' : t.prioridade === 'normal' ? '#f59e0b' : '#d1d5db' }} />
-              <div style={{ fontSize: 14, flex: 1 }}>{t.titulo}</div>
-              <div style={{ fontSize: 11, color: '#9ca3af' }}>{fmtDate(t.prazo)}</div>
-            </div>
-          ))}
-          {tarefasPend.length === 0 && <div style={{ color: '#9ca3af', fontSize: 14 }}>Nenhuma tarefa pendente</div>}
-        </Card>
-
-        {osParadas.length > 0 && (
-          <Card style={{ borderLeft: '4px solid #ef4444', gridColumn: '1/-1' }}>
-            <h3 style={{ fontWeight: 700, marginBottom: 14, color: '#ef4444' }}>Alerta — OS paradas ha 14+ dias</h3>
-            {osParadas.map(o => {
-              const cli = clientes.find(c => c.id === o.cliente_id);
-              const dias = Math.floor((hoje - new Date(o.ultima_atualizacao)) / (1000 * 60 * 60 * 24));
-              return (
-                <div key={o.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #fef2f2' }}>
-                  <div>
-                    <span style={{ fontWeight: 600 }}>{o.numero}</span> — {cli?.nome}
-                  </div>
-                  <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                    <StatusBadge statusIdx={o.status_idx} />
-                    <Badge label={`${dias} dias`} color="#ef4444" />
-                  </div>
-                </div>
-              );
-            })}
-          </Card>
-        )}
-
-        <Card>
-          <h3 style={{ fontWeight: 700, marginBottom: 14 }}>Contas a pagar este mes</h3>
-          {contasPend.slice(0, 5).map(c => (
-            <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #f3f4f6' }}>
-              <div style={{ fontSize: 14 }}>{c.descricao}</div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <span style={{ fontSize: 13, color: '#6b7280' }}>{fmtDate(c.vencimento)}</span>
-                <span style={{ fontWeight: 700, color: '#ef4444' }}>{fmt(c.valor)}</span>
-              </div>
-            </div>
-          ))}
-        </Card>
-      </div>
-    </div>
-  );
-}
-
 
 // ── MÓDULO: FLUXO DE ATENDIMENTO (KANBAN) ─────────────────
 function FluxoAtendimento({ os, clientes, onAvancar, onVoltar }) {
@@ -1276,7 +1176,7 @@ export default function DasGCRM() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  const [pagina, setPagina] = useState('central');
+  const [pagina, setPagina] = useState('dashboard');
   const [osFocoId, setOsFocoId] = useState('');
   const abrirOS = (id) => { setOsFocoId(id); setPagina('os'); };
   const [foco, setFoco] = useState({ clienteId: '', tick: 0 });
@@ -1527,7 +1427,7 @@ export default function DasGCRM() {
 
   const nav = [
     { id: 'central', label: 'Central de Atendimento', dot: conversas.filter(c => c.nao_lidas > 0).length },
-    { id: 'dashboard', label: 'Dashboard' },
+    { id: 'dashboard', label: 'Painel (fluxograma)' },
     { id: 'agenda', label: 'Agenda e Tarefas' },
     { id: 'fluxo', label: 'Fluxo de Atendimento' },
     { id: 'atendimento', label: 'Atendimento (tipo, pagamento, quiz)', dot: quizEnvios.filter(q => q.status === 'respondido' && Date.now() - new Date(q.respondido_em).getTime() < 3 * 86400000).length },
@@ -1550,18 +1450,15 @@ export default function DasGCRM() {
     { id: 'produtos', label: 'Cadastro de Produto', dot: produtos.filter(p => (p.status_geral || 'em_aprovacao') === 'em_aprovacao').length },
   ];
   const GRUPOS = [
-    { titulo: 'Painel', ids: ['central', 'fluxo', 'tarefas'] },
+    { titulo: 'Painel', ids: ['dashboard', 'central', 'fluxo', 'tarefas'] },
     { titulo: '1 · Atendimento', ids: ['atendimento', 'agenda'] },
     { titulo: '2 · Cadastro', ids: ['clientes', 'infoprodutos', 'cadastros'] },
     { titulo: '3 · Consultoria e Criação', ids: ['consultoria', 'criacao'] },
     { titulo: '4 · Orçamento e Venda', ids: ['orcamentos', 'pedidosvenda'] },
     { titulo: '5 · Ordem de Serviço', ids: ['os', 'provas', 'compras'] },
-    { titulo: 'Gestão', ids: ['dashboard', 'processos', 'financeiro', 'marketing', 'feedback', 'relatorios'] },
+    { titulo: 'Gestão', ids: ['processos', 'financeiro', 'marketing', 'feedback', 'relatorios'] },
     { titulo: 'Catálogo', ids: ['produtos'] },
   ].map(g => ({ ...g, itens: g.ids.map(id => nav.find(n => n.id === id)).filter(Boolean) }));
-
-  const COR_TIPO_AGENDA = { completo: '#8b5cf6', consultivo: '#c4a45a', orientacao_tecido: '#7c3aed', cerimonial: '#be185d', my_personal_stylist: '#6d28d9', consultoria_express: '#c4a45a', personal_stylist: '#8b5cf6', prova1: '#ec4899', prova2: '#db2777', prova_final: '#be185d', entrega: '#16a34a', orcamento: '#f97316', reuniao: '#6b7280' };
-  const agendaDashboard = agenda.map(a => ({ ...a, data: a.data_hora, cliente: clientes.find(c => c.id === a.cliente_id)?.nome || a.titulo || 'Compromisso', cor: COR_TIPO_AGENDA[a.tipo] || '#0ea5e9' }));
 
   const renderPagina = () => {
     switch (pagina) {
@@ -1571,7 +1468,7 @@ export default function DasGCRM() {
       case 'produtos': return <CadastroProduto produtos={produtos} produtoFotos={produtoFotos} produtoVariantes={produtoVariantes}
         onAprovar={aprovarProduto} onRefazerFotos={refazerFotosProduto} onSalvarProduto={salvarProduto}
         onSalvarVariante={salvarVariante} onRemoverVariante={removerVariante} onEscolherMosaico={escolherMosaico} />;
-      case 'dashboard': return <Dashboard clientes={clientes} os={os} agenda={agendaDashboard} tarefas={tarefas} pedidos={pedidos} contasPagar={contasPagar} onNavegar={setPagina} />;
+      case 'dashboard': return <Painel os={os} clientes={clientes} leads={leads} agenda={agenda} provas={provas} quizEnvios={quizEnvios} tarefas={tarefas} produtos={produtos} onNavegar={setPagina} onAbrirOS={abrirOS} />;
       case 'agenda': return <AgendaTarefas agenda={agenda} tarefas={tarefas} clientes={clientes} os={os} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={setPagina} />;
       case 'tarefas': return <CentralTarefas tarefas={tarefas} clientes={clientes} onRecarregar={recarregar} />;
       case 'fluxo': return <FluxoPainel os={os} clientes={clientes} provas={provas} agenda={agenda} quizEnvios={quizEnvios} tarefas={tarefas} onAbrirOS={abrirOS} />;
@@ -1591,7 +1488,7 @@ export default function DasGCRM() {
       case 'marketing': return <Marketing os={os} clientes={clientes} />;
       case 'feedback': return <FeedbackMod feedbacks={feedbacks} clientes={clientes} os={os} />;
       case 'relatorios': return <Relatorios pedidos={pedidos} os={os} clientes={clientes} feedbacks={feedbacks} />;
-      default: return <Dashboard clientes={clientes} os={os} agenda={agendaDashboard} tarefas={tarefas} pedidos={pedidos} contasPagar={contasPagar} />;
+      default: return <Painel os={os} clientes={clientes} leads={leads} agenda={agenda} provas={provas} quizEnvios={quizEnvios} tarefas={tarefas} produtos={produtos} onNavegar={setPagina} onAbrirOS={abrirOS} />;
     }
   };
 
