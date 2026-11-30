@@ -14,6 +14,7 @@ import PedidosVenda from './modulos/PedidosVenda.jsx';
 import Processos from './modulos/Processos.jsx';
 import CriacaoOS from './modulos/Criacao.jsx';
 import Tecidos from './modulos/Tecidos.jsx';
+import Notas from './modulos/Notas.jsx';
 import React, { useState, useRef, useEffect } from 'react';
 import { supabase } from './lib/supabaseClient.js';
 import CadastroProduto from './modulos/CadastroProduto.jsx';
@@ -1450,9 +1451,10 @@ export default function DasGCRM() {
     { id: 'relatorios', label: 'Relatórios' },
     { id: 'produtos', label: 'Cadastro de Produto', dot: produtos.filter(p => (p.status_geral || 'em_aprovacao') === 'em_aprovacao').length },
     { id: 'tecidos', label: 'Tecidos (planilha)' },
+    { id: 'notas', label: 'Notas e lembretes', dot: tarefas.filter(t => t.origem === 'nota' && t.status !== 'concluida' && t.prazo && t.prazo <= new Date().toLocaleDateString('sv-SE')).length },
   ];
   const GRUPOS = [
-    { titulo: 'Painel', ids: ['dashboard', 'central', 'fluxo', 'tarefas'] },
+    { titulo: 'Painel', ids: ['dashboard', 'notas', 'central', 'fluxo', 'tarefas'] },
     { titulo: '1 · Atendimento', ids: ['atendimento', 'agenda'] },
     { titulo: '2 · Cadastro', ids: ['clientes', 'infoprodutos', 'cadastros'] },
     { titulo: '3 · Consultoria e Criação', ids: ['consultoria', 'criacao'] },
@@ -1471,8 +1473,9 @@ export default function DasGCRM() {
         onAprovar={aprovarProduto} onRefazerFotos={refazerFotosProduto} onSalvarProduto={salvarProduto}
         onSalvarVariante={salvarVariante} onRemoverVariante={removerVariante} onEscolherMosaico={escolherMosaico} />;
       case 'tecidos': return <Tecidos />;
-      case 'dashboard': return <Painel os={os} clientes={clientes} leads={leads} agenda={agenda} provas={provas} quizEnvios={quizEnvios} tarefas={tarefas} produtos={produtos} onNavegar={setPagina} onAbrirOS={abrirOS} />;
+      case 'dashboard': return <Painel onRecarregar={recarregar} os={os} clientes={clientes} leads={leads} agenda={agenda} provas={provas} quizEnvios={quizEnvios} tarefas={tarefas} produtos={produtos} onNavegar={setPagina} onAbrirOS={abrirOS} />;
       case 'agenda': return <AgendaTarefas agenda={agenda} tarefas={tarefas} clientes={clientes} os={os} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={setPagina} />;
+      case 'notas': return <div><h1 style={{ fontSize: 24, fontWeight: 700 }}>Notas e lembretes</h1><p style={{ color: '#6b7280', margin: '4px 0 16px' }}>Cada nota tem data e também aparece na Agenda nesse dia.</p><Notas tarefas={tarefas} onRecarregar={recarregar} /></div>;
       case 'tarefas': return <CentralTarefas tarefas={tarefas} clientes={clientes} onRecarregar={recarregar} />;
       case 'fluxo': return <FluxoPainel os={os} clientes={clientes} provas={provas} agenda={agenda} quizEnvios={quizEnvios} tarefas={tarefas} onAbrirOS={abrirOS} />;
       case 'clientes': return <Clientes clientes={clientes} os={os} quizEnvios={quizEnvios} agenda={agenda} onRecarregar={recarregar} onSalvar={salvarCliente} onIrFluxo={() => setPagina('fluxo')} onNavegar={setPagina} onAbrirOS={abrirOS} onAbrirCom={abrirCom} produtos={produtos} />;
@@ -1491,7 +1494,7 @@ export default function DasGCRM() {
       case 'marketing': return <Marketing os={os} clientes={clientes} />;
       case 'feedback': return <FeedbackMod feedbacks={feedbacks} clientes={clientes} os={os} />;
       case 'relatorios': return <Relatorios pedidos={pedidos} os={os} clientes={clientes} feedbacks={feedbacks} />;
-      default: return <Painel os={os} clientes={clientes} leads={leads} agenda={agenda} provas={provas} quizEnvios={quizEnvios} tarefas={tarefas} produtos={produtos} onNavegar={setPagina} onAbrirOS={abrirOS} />;
+      default: return <Painel onRecarregar={recarregar} os={os} clientes={clientes} leads={leads} agenda={agenda} provas={provas} quizEnvios={quizEnvios} tarefas={tarefas} produtos={produtos} onNavegar={setPagina} onAbrirOS={abrirOS} />;
     }
   };
 

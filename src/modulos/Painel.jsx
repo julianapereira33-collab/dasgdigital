@@ -5,6 +5,7 @@ import { TIPOS_ATENDIMENTO } from './tiposAtendimento.js';
 import { calcularAlertas } from './FluxoPainel.jsx';
 import { TarefasPorAgenda } from './CentralTarefas.jsx';
 import { finLiberada } from './PortaoFinanceira.jsx';
+import Notas from './Notas.jsx';
 import { Badge, Card, BtnSecondary, fmtDate, fmtDateTime } from './ui.jsx';
 
 // Painel em fluxograma: esteiras (serviços, infoprodutos e produtos), entregas e bancos de dados. Somente leitura.
@@ -73,7 +74,7 @@ function Fluxo({ children }) {
   );
 }
 
-export default function Painel({ os = [], clientes = [], leads = [], agenda = [], provas = [], quizEnvios = [], tarefas = [], produtos = [], onNavegar, onAbrirOS }) {
+export default function Painel({ os = [], clientes = [], leads = [], agenda = [], provas = [], quizEnvios = [], tarefas = [], produtos = [], onNavegar, onAbrirOS, onRecarregar }) {
   const [d, setD] = useState({ fin: [], mat: [], infos: [], ics: [], bancos: {} });
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
@@ -159,6 +160,8 @@ export default function Painel({ os = [], clientes = [], leads = [], agenda = []
         <BtnSecondary small onClick={carregar} disabled={carregando}>{carregando ? 'Atualizando…' : 'Atualizar'}</BtnSecondary>
       </div>
       {erro && <div style={{ background: '#fef2f2', color: '#b91c1c', padding: 10, borderRadius: 6, fontSize: 13, marginTop: 10 }}>Alguns dados não carregaram: {erro}</div>}
+
+      <div style={{ marginTop: 14 }}><Notas tarefas={tarefas} onRecarregar={onRecarregar} resumo onVerTodas={() => onNavegar('notas')} /></div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginTop: 14 }}>
         {[
