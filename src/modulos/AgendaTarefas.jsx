@@ -5,6 +5,7 @@ import { criarAtividadeDaEtapa, criarCliente } from '../lib/api.js';
 import { alertarJuliana, alertaConfigurado } from '../lib/meet.js';
 import PortaoFinanceira, { finLiberada, travarFinanceira } from './PortaoFinanceira.jsx';
 import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Drawer, Campo, Aviso, SeletorCliente, fmtDate, erroDeSchema } from './ui.jsx';
+import { FormCancelamento, RelatorioCancelamentos, lerCancelamento, comCancelamento } from './Cancelamentos.jsx';
 
 // dep = departamento padrão do tipo (a Juliana pode trocar ao criar o evento)
 const TIPOS = {
@@ -272,8 +273,24 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
     if (error) { setErro(msgErro(error)); return; }
     await onRecarregar(); setEvento(prev => ({ ...prev, status })); setAviso('Status atualizado.');
   }
+  async function cancelarEvento(f) {
+    setSalvando(true); setErro(''); setAviso('');
+    const antes = lerCancelamento(evento.observacoes);
+    const observacoes = comCancelamento(evento.observacoes, f);
+    const { error } = await supabase.from('agenda').update({ status: 'cancelado', observacoes, confirmacao_pendente: false }).eq('id', evento.id);
+    if (error) { setSalvando(false); setErro(msgErro(error)); return; }
+    let msg = 'Cancelamento salvo com o motivo.';
+    if (f.retomar && evento.cliente_id && f.retomar !== antes?.retomar) {
+      const c = cli(evento.cliente_id);
+      const { error: et } = await supabase.from('tarefas').insert({ titulo: `Remarketing: retomar contato com ${c?.nome || 'cliente'}`, descricao: `Evento cancelado (${TIPOS[evento.tipo]?.label || evento.tipo}). Motivo: ${f.motivo}.${f.obs ? ' ' + f.obs : ''}`, departamento: 'marketing', prioridade: 'normal', prazo: f.retomar, cliente_id: evento.cliente_id, status: 'pendente', origem: 'manual' });
+      if (et) setErro('Cancelamento salvo, mas a tarefa de remarketing não foi criada: ' + msgErro(et));
+      else msg = 'Cancelamento salvo e tarefa de remarketing criada no Marketing.';
+    }
+    await onRecarregar(); setSalvando(false);
+    setEvento(prev => ({ ...prev, status: 'cancelado', observacoes, cancelando: false })); setAviso(msg);
+  }
   async function excluirEvento() {
-    if (!window.confirm('Excluir este evento da agenda?')) return;
+    if (!window.confirm('Excluir apaga o evento e ele não entra nos indicadores de cancelamento. Para medir e fazer remarketing, use "Cancelar evento". Excluir mesmo assim?')) return;
     const { error } = await supabase.from('agenda').delete().eq('id', evento.id);
     if (error) { setErro(msgErro(error)); return; }
     await onRecarregar(); setEvento(null);
@@ -373,7 +390,7 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
 
       {bloqueado(dep) && <PortaoFinanceira onLiberar={async () => { setLiberada(true); await onRecarregar?.(); }} />}
       {dep === 'financeira' && liberada && <div style={{ marginBottom: 10 }}><BtnSecondary small onClick={() => { travarFinanceira(); setLiberada(false); setDep('todos'); }}>🔒 Travar Financeira</BtnSecondary></div>}
-      {!bloqueado(dep) && <TabBar tabs={[{ id: 'agenda', label: 'Agenda' }, { id: 'atendimentos', label: 'Atendimentos' }, { id: 'tarefas', label: 'Tarefas', count: tarefasLiberadas.filter(t => t.status !== 'concluida').length }, { id: 'mensagens', label: 'Mensagens prontas' }]} active={aba} onChange={setAba} />}
+      {!bloqueado(dep) && <TabBar tabs={[{ id: 'agenda', label: 'Agenda' }, { id: 'atendimentos', label: 'Atendimentos' }, { id: 'tarefas', label: 'Tarefas', count: tarefasLiberadas.filter(t => t.status !== 'concluida').length }, { id: 'cancelamentos', label: 'Cancelamentos' }, { id: 'mensagens', label: 'Mensagens prontas' }]} active={aba} onChange={setAba} />}
 
       {!bloqueado(dep) && aba === 'agenda' && (
         <div>
@@ -504,6 +521,11 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
         </div>
       )}
 
+      {!bloqueado(dep) && aba === 'cancelamentos' && (
+        <RelatorioCancelamentos agenda={agenda.filter(a => !bloqueado(depDe(a)) && (dep === 'todos' || depDe(a) === dep))} clientes={clientes} tipos={TIPOS}
+          onAbrir={(a) => { abrirEvento({ ...a, dt: a.data_hora }); setEvento(p => ({ ...p, cancelando: true })); }} />
+      )}
+
       {!bloqueado(dep) && aba === 'mensagens' && (
         <div>
           <p style={{ color: '#6b7280', fontSize: 13, marginBottom: 12 }}>Texto pronto de cada tipo de evento. Use {'{nome}'}, {'{tipo}'}, {'{quando}'}, {'{local}'} e {'{meet}'} (aviso de chamada por WhatsApp) — o sistema troca pelos dados do evento.</p>
@@ -568,8 +590,13 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 22, paddingTop: 16, borderTop: '1px solid #e5e7eb' }}>
                 <BtnSecondary small onClick={() => mudarStatus('confirmado')}>Marcar confirmado</BtnSecondary>
                 <BtnSecondary small onClick={() => mudarStatus('realizado')}>Marcar realizado</BtnSecondary>
-                <BtnSecondary small onClick={() => mudarStatus('cancelado')}>Cancelar evento</BtnSecondary>
+                <BtnSecondary small onClick={() => setEvento(p => ({ ...p, cancelando: true }))}>{evento.status === 'cancelado' ? 'Motivo do cancelamento' : 'Cancelar evento'}</BtnSecondary>
                 <BtnDanger small onClick={excluirEvento}>Excluir</BtnDanger>
+              </div>
+            )}
+            {evento.id && evento.cancelando && (
+              <div ref={el => el && !el.dataset.visto && (el.dataset.visto = '1', el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))}>
+                <FormCancelamento key={evento.id} inicial={lerCancelamento(evento.observacoes)} temCliente={!!evento.cliente_id} salvando={salvando} onConfirmar={cancelarEvento} onVoltar={() => setEvento(p => ({ ...p, cancelando: false }))} />
               </div>
             )}
           </div>
