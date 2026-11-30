@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
-import { enviarWhatsApp, msgConfirmacaoEvento, msgAvisoTarefa, whatsappConfigurado } from '../lib/whatsapp.js';
+import { enviarWhatsApp, abrirChamadaWhatsApp, msgConfirmacaoEvento, msgAvisoTarefa, whatsappConfigurado } from '../lib/whatsapp.js';
 import { criarAtividadeDaEtapa, criarCliente } from '../lib/api.js';
-import { gerarMeet, meetConfigurado, alertarJuliana, alertaConfigurado } from '../lib/meet.js';
+import { alertarJuliana, alertaConfigurado } from '../lib/meet.js';
 import PortaoFinanceira, { finLiberada, travarFinanceira } from './PortaoFinanceira.jsx';
 import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Drawer, Campo, Aviso, SeletorCliente, fmtDate, erroDeSchema } from './ui.jsx';
 
@@ -62,7 +62,7 @@ function aplicarModelo(texto, { nome, tipoLabel, data, local, meet }) {
   const quando = new Date(data).toLocaleString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   return String(texto)
     .replaceAll('{nome}', primeiro).replaceAll('{tipo}', tipoLabel).replaceAll('{quando}', quando)
-    .replaceAll('{local}', local ? `\nLocal: ${local}.` : '').replaceAll('{meet}', meet ? `\nLink da videochamada: ${meet}` : '');
+    .replaceAll('{local}', local ? `\nLocal: ${local}.` : '').replaceAll('{meet}', meet && !local ? '\nA nossa conversa será por chamada de vídeo no WhatsApp.' : '');
 }
 const STATUS_EVENTO = {
   agendado: { label: 'Agendado', cor: '#f59e0b' },
@@ -173,8 +173,8 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
     const tipoLabel = (TIPOS[e.tipo]?.label || 'atendimento').toLowerCase();
     const data = new Date(`${e.data}T${e.hora}`);
     const modelo = modelos[e.tipo];
-    if (modelo && modelo.ativo !== false) return aplicarModelo(modelo.texto, { nome: c?.nome, tipoLabel, data, local: e.local, meet: e.link_meet });
-    return msgConfirmacaoEvento({ nomeCliente: c?.nome, tipoLabel, data, local: e.local, linkMeet: e.link_meet });
+    if (modelo && modelo.ativo !== false) return aplicarModelo(modelo.texto, { nome: c?.nome, tipoLabel, data, local: e.local, meet: TIPOS[e.tipo]?.meet && TIPOS[e.tipo]?.dep === 'clientes' });
+    return msgConfirmacaoEvento({ nomeCliente: c?.nome, tipoLabel, data, local: e.local });
   }
   function editarEvento(patch) {
     setEvento(prev => {
@@ -213,27 +213,6 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
     await onRecarregar();
     setAviso(a.cliente_id ? 'Mensagem enviada para a cliente pelo WhatsApp.' : 'Lembrete enviado para o seu WhatsApp.');
   }
-  async function enviarMeetAgora() {
-    const c = cli(evento.cliente_id);
-    if (!c) { setErro('Escolha a cliente para enviar o link.'); return; }
-    if (!evento.link_meet) { setErro('Gere ou cole o link do Meet primeiro.'); return; }
-    setSalvando(true); setErro(''); setAviso('');
-    const primeiro = (c.nome || '').split(' ')[0];
-    const r = await enviarWhatsApp({ telefone: c.telefone, nome: c.nome, mensagem: `Olá, ${primeiro}! Aqui está o link da nossa videochamada: ${evento.link_meet}` });
-    if (r.ok && evento.id) await supabase.from('agenda').update({ meet_enviado_em: new Date().toISOString() }).eq('id', evento.id);
-    setSalvando(false);
-    if (!r.ok) { setErro(r.erro); return; }
-    await onRecarregar(); setEvento(p => ({ ...p, meet_enviado_em: new Date().toISOString() })); setAviso('Link do Meet enviado para a cliente.');
-  }
-  async function gerarLinkMeet() {
-    if (!evento.data || !evento.hora) { setErro('Informe data e hora antes de gerar o link.'); return; }
-    setSalvando(true); setErro('');
-    const r = await gerarMeet({ titulo: `${TIPOS[evento.tipo]?.label || 'Atendimento'}${cli(evento.cliente_id) ? ' · ' + cli(evento.cliente_id).nome : ''}`, inicio: new Date(`${evento.data}T${evento.hora}`), duracao_min: evento.duracao_min });
-    setSalvando(false);
-    if (!r.ok) { setErro(r.erro); return; }
-    editarEvento({ link_meet: r.link }); setAviso('Link do Meet gerado. Salve o evento para guardá-lo.');
-  }
-
   async function salvarEvento() {
     if (!evento.data || !evento.hora) { setErro('Informe data e hora.'); return; }
     setSalvando(true); setErro(''); setAviso('');
@@ -243,11 +222,6 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
       ordem_servico_id: evento.ordem_servico_id || null, data_hora: dataHora, duracao_min: Number(evento.duracao_min) || 60,
       local: evento.local || null, link_meet: evento.link_meet || null, observacoes: evento.observacoes || null, status: evento.status || 'agendado',
     };
-    let avisoMeet = '';
-    if (!evento.id && evento.gerarMeet && meetConfigurado() && !linha.link_meet && TIPOS[evento.tipo]?.meet) {
-      const g = await gerarMeet({ titulo: `${TIPOS[evento.tipo].label}${cli(evento.cliente_id) ? ' · ' + cli(evento.cliente_id).nome : ''}`, inicio: dataHora, duracao_min: linha.duracao_min });
-      if (g.ok) { linha.link_meet = g.link; evento.link_meet = g.link; if (!evento.msgEditada) evento.mensagem = montarMensagem({ ...evento, link_meet: g.link }); } else avisoMeet = ' (não consegui gerar o Meet: ' + g.erro + ')';
-    }
     let id = evento.id; let error;
     if (id) ({ error } = await supabase.from('agenda').update(linha).eq('id', id));
     else { const r = await supabase.from('agenda').insert(linha).select().single(); error = r.error; id = r.data?.id; }
@@ -262,20 +236,20 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
       }
     }
 
-    let msgFinal = 'Evento salvo.' + avisoMeet;
+    let msgFinal = 'Evento salvo.';
     if (!evento.id && alertaConfigurado()) {
       const quando = new Date(dataHora).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-      alertarJuliana(`📅 *Novo compromisso* (${DEPARTAMENTOS[linha.departamento]?.curto || ''})\n${linha.titulo}${cli(evento.cliente_id) ? ' · ' + cli(evento.cliente_id).nome : ''}\n${quando}${linha.local ? '\n' + linha.local : ''}${linha.link_meet ? '\nMeet: ' + linha.link_meet : ''}`);
+      alertarJuliana(`📅 *Novo compromisso* (${DEPARTAMENTOS[linha.departamento]?.curto || ''})\n${linha.titulo}${cli(evento.cliente_id) ? ' · ' + cli(evento.cliente_id).nome : ''}\n${quando}${linha.local ? '\n' + linha.local : ''}`);
     }
     if (evento.enviarConfirmacao && evento.cliente_id) {
       // com cliente: a confirmação sai sozinha às 8h do dia do evento (n8n varre a cada 10 min a partir das 8h)
       const { error: ep } = await supabase.from('agenda').update({ confirmacao_mensagem: evento.mensagem, confirmacao_pendente: true }).eq('id', id);
       if (ep) { setErro('Evento salvo, mas não consegui programar a confirmação: ' + msgErro(ep)); await onRecarregar(); setSalvando(false); setEvento(null); return; }
       const dia = new Date(`${evento.data}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
-      msgFinal = `Evento salvo. A confirmação vai para a cliente às 8h de ${dia}.` + avisoMeet;
+      msgFinal = `Evento salvo. A confirmação vai para a cliente às 8h de ${dia}.`;
     } else if (evento.enviarConfirmacao) {
       const r = await enviarConfirmacao(evento, id);
-      if (r.ok) msgFinal = 'Evento salvo e mensagem enviada pelo WhatsApp.' + avisoMeet;
+      if (r.ok) msgFinal = 'Evento salvo e mensagem enviada pelo WhatsApp.';
       else { setErro('Evento salvo, mas a confirmação NÃO foi enviada: ' + r.erro + ' Você pode reenviar abrindo o evento.'); await onRecarregar(); setSalvando(false); setEvento(null); return; }
     }
     await onRecarregar();
@@ -532,7 +506,7 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
 
       {!bloqueado(dep) && aba === 'mensagens' && (
         <div>
-          <p style={{ color: '#6b7280', fontSize: 13, marginBottom: 12 }}>Texto pronto de cada tipo de evento. Use {'{nome}'}, {'{tipo}'}, {'{quando}'}, {'{local}'} e {'{meet}'} — o sistema troca pelos dados do evento.</p>
+          <p style={{ color: '#6b7280', fontSize: 13, marginBottom: 12 }}>Texto pronto de cada tipo de evento. Use {'{nome}'}, {'{tipo}'}, {'{quando}'}, {'{local}'} e {'{meet}'} (aviso de chamada por WhatsApp) — o sistema troca pelos dados do evento.</p>
           {Object.entries(TIPOS).filter(([, t]) => !t.legado).filter(([, t]) => dep === 'todos' || t.dep === dep).filter(([, t]) => !bloqueado(t.dep)).map(([k, t]) => {
             const atual = modelosEdit[k] ?? modelos[k]?.texto ?? '';
             return (
@@ -569,14 +543,9 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
               <Campo label="Duração (min)" type="number" value={evento.duracao_min} onChange={v => editarEvento({ duracao_min: v })} />
             </div>
             <Campo label="Local" value={evento.local} onChange={v => editarEvento({ local: v })} placeholder="Maison Das G, Show Room, endereço..." />
-            <Campo label="Link da videochamada (Google Meet)" value={evento.link_meet} onChange={v => editarEvento({ link_meet: v })} ajuda={evento.link_meet ? (evento.meet_enviado_em ? 'Link já enviado para a cliente.' : 'Se a cliente tiver telefone, o link vai sozinho 10 min antes do horário (ou use o botão para enviar agora).') : undefined} />
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '-6px 0 14px' }}>
-              <BtnSecondary small disabled={salvando || !meetConfigurado()} onClick={gerarLinkMeet}>{evento.link_meet ? 'Gerar novo Meet' : 'Gerar link do Meet'}</BtnSecondary>
-              {evento.link_meet && <BtnSecondary small onClick={() => window.open(evento.link_meet, '_blank', 'noopener')}>Abrir Meet</BtnSecondary>}
-              {evento.link_meet && evento.cliente_id && <BtnSecondary small disabled={salvando} onClick={enviarMeetAgora}>{evento.meet_enviado_em ? 'Reenviar link' : 'Enviar link agora'}</BtnSecondary>}
-              {!evento.id && TIPOS[evento.tipo]?.meet && !evento.link_meet && <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}><input type="checkbox" checked={!!evento.gerarMeet} onChange={e => setEvento(p => ({ ...p, gerarMeet: e.target.checked }))} /> gerar Meet ao salvar</label>}
-              {!meetConfigurado() && <span style={{ fontSize: 11, color: '#9ca3af' }}>Geração de Meet ainda não ligada neste ambiente.</span>}
-            </div>
+            {cli(evento.cliente_id)?.telefone && TIPOS[evento.tipo]?.meet && (
+              <div style={{ margin: '-6px 0 14px' }}><BtnSecondary small onClick={() => abrirChamadaWhatsApp(cli(evento.cliente_id).telefone)}>📹 Chamar por vídeo no WhatsApp</BtnSecondary></div>
+            )}
             <Campo label="Observações" type="textarea" value={evento.observacoes} onChange={v => editarEvento({ observacoes: v })} />
 
             {!evento.id && (

@@ -4,7 +4,8 @@ import { supabase } from '../lib/supabaseClient.js';
 import { enviarQuizPorWhatsApp, criarQuizEnvio, criarAtividadeDaEtapa, ROTULO_ETAPA } from '../lib/api.js';
 import { QUIZ_SECOES, secoesParaBriefing, PERGUNTAS_ANTIGAS, respostaLegivel, linkDoQuiz } from './quizConsultoria.js';
 import { AnexosVistos } from './AnexosQuiz.jsx';
-import { gerarMeet, meetConfigurado } from '../lib/meet.js';
+import { abrirChamadaWhatsApp } from '../lib/whatsapp.js';
+import EnviarImagens from './EnviarImagens.jsx';
 import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Campo, Aviso, fmtDate, fmtDateTime, erroDeSchema } from './ui.jsx';
 import Arquivos from './Arquivos.jsx';
 import MateriaisOS from './MateriaisOS.jsx';
@@ -40,7 +41,7 @@ export function BriefingQuiz({ respostas, compacto }) {
   );
 }
 
-export default function Consultoria({ clientes, os, quizEnvios, agenda = [], onRecarregar, onNavegar, osFixoId = '' }) {
+export default function Consultoria({ clientes, os, quizEnvios, onRecarregar, onNavegar, osFixoId = '' }) {
   const [aba, setAba] = useState(osFixoId ? 'sessao' : 'acompanhamento');
   const [sub, setSub] = useState('anotacoes');
   const [osSel, setOsSel] = useState(() => os.find(o => o.id === osFixoId) || null);
@@ -106,20 +107,11 @@ export default function Consultoria({ clientes, os, quizEnvios, agenda = [], onR
     catch { setAviso('Link do quiz: ' + linkDoQuiz(envio.token)); }
   }
 
-  // Abre o Meet da consulta: usa o link do agendamento desta cliente/OS; se não tiver, gera um novo e guarda na agenda.
-  async function abrirMeet() {
-    if (!osSel) return;
-    const doEvento = agenda.filter(a => a.link_meet && (a.ordem_servico_id === osSel.id || a.cliente_id === osSel.cliente_id) && a.status !== 'cancelado')
-      .sort((a, b) => Math.abs(new Date(a.data_hora) - Date.now()) - Math.abs(new Date(b.data_hora) - Date.now()))[0];
-    if (doEvento) { window.open(doEvento.link_meet, '_blank', 'noopener'); return; }
-    if (!meetConfigurado()) { setErro('Esta consulta não tem link do Meet e a geração automática ainda não está ligada. Crie o evento na Agenda com o link.'); return; }
-    const aba = window.open('about:blank', '_blank');
+  function chamarVideo() {
     setErro('');
-    const r = await gerarMeet({ titulo: 'Consultoria · ' + (cli?.nome || ''), inicio: new Date(), duracao_min: 60 });
-    if (!r.ok) { aba?.close(); setErro(r.erro); return; }
-    await supabase.from('agenda').insert({ cliente_id: osSel.cliente_id, ordem_servico_id: osSel.id, tipo: osSel.tipo_atendimento || 'completo', titulo: 'Atendimento', departamento: 'clientes', data_hora: new Date().toISOString(), duracao_min: 60, link_meet: r.link, status: 'agendado' });
-    await onRecarregar();
-    if (aba) aba.location.href = r.link; else window.open(r.link, '_blank', 'noopener');
+    if (!abrirChamadaWhatsApp(cli?.telefone)) { setErro('Cliente sem telefone cadastrado.'); return; }
+    setRodando(true);
+    setAviso('WhatsApp Web aberto ao lado: clique no ícone de vídeo no topo da conversa para ligar.');
   }
 
   async function finalizar() {
@@ -162,14 +154,6 @@ export default function Consultoria({ clientes, os, quizEnvios, agenda = [], onR
       <TabBar active={aba} onChange={setAba} tabs={[{ id: 'acompanhamento', label: 'Acompanhamento' }, { id: 'sessao', label: 'Sessão ao vivo' }, { id: 'links', label: 'Links e cortesia' }]} />
 
       {aba === 'links' && <LinksServicos clientes={clientes} clienteInicial={osSel?.cliente_id || ''} onRecarregar={onRecarregar} onNavegar={onNavegar} />}
-      {aba === 'sessao' && osSel && (
-        <>
-          <div style={{ marginBottom: 12 }}><Upsell cliente={cli} ofertas={ofertasDaOS(osSel)} /></div>
-          {['completo', 'my_personal_stylist'].includes(osSel.tipo_atendimento || 'completo') && <Aviso tipo="info">O dossiê é gerado depois que você finalizar a consultoria, unindo o questionário (com o Raio X) e as suas anotações.</Aviso>}
-          <DadosComplementares clienteId={osSel.cliente_id} />
-        </>
-      )}
-
       {aba === 'acompanhamento' && (
         <div style={{ display: 'grid', gridTemplateColumns: verBriefing ? 'minmax(0,1fr) 380px' : '1fr', gap: 20, alignItems: 'start' }}>
           <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
@@ -217,18 +201,26 @@ export default function Consultoria({ clientes, os, quizEnvios, agenda = [], onR
               <option value="">Selecionar OS...</option>
               {osAtivas.map(o => <option key={o.id} value={o.id}>{o.numero || 'OS'} — {clientes.find(c => c.id === o.cliente_id)?.nome}</option>)}
             </select>}
-            {osSel?.link_meet && <a href={osSel.link_meet} target="_blank" rel="noreferrer" style={{ background: '#1a73e8', color: '#fff', padding: '6px 14px', borderRadius: 6, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>Abrir Meet</a>}
             {cli?.telefone && <a href={`https://wa.me/55${cli.telefone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" style={{ background: '#25D366', color: '#fff', padding: '6px 14px', borderRadius: 6, textDecoration: 'none', fontSize: 13, fontWeight: 600 }}>WhatsApp</a>}
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 10, alignItems: 'center' }}>
               <span style={{ color: '#c4a45a', fontWeight: 700, fontSize: 18, fontFamily: 'monospace' }}>{fmtTimer(timer)}</span>
               <button onClick={() => setRodando(r => !r)} disabled={!osSel} style={{ padding: '6px 14px', background: rodando ? '#ef4444' : '#22c55e', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, cursor: 'pointer' }}>{rodando ? 'Pausar' : 'Iniciar'}</button>
-              <BtnSecondary small disabled={!osSel} onClick={abrirMeet}>🎥 Abrir Meet</BtnSecondary>
+              <BtnSecondary small disabled={!osSel || !cli?.telefone} onClick={chamarVideo}>📹 Chamar por vídeo no WhatsApp</BtnSecondary>
               <BtnPrimary small disabled={!osSel || ocupado} onClick={finalizar}>{ocupado ? 'Salvando...' : 'Finalizar consultoria'}</BtnPrimary>
             </div>
           </div>
 
+          {osSel && (
+            <>
+              <div style={{ marginBottom: 12 }}><Upsell cliente={cli} ofertas={ofertasDaOS(osSel)} /></div>
+              {['completo', 'my_personal_stylist'].includes(osSel.tipo_atendimento || 'completo') && <Aviso tipo="info">O dossiê é gerado depois que você finalizar a consultoria, unindo o questionário (com o Raio X) e as suas anotações.</Aviso>}
+              <DadosComplementares clienteId={osSel.cliente_id} />
+            </>
+          )}
+
           {!osSel ? <Card style={{ textAlign: 'center', color: '#9ca3af', padding: 40 }}>Escolha uma OS acima (ou use "Abrir sessão" na aba Acompanhamento).</Card> : (
             <>
+            <EnviarImagens key={osSel.id} osId={osSel.id} cliente={cli} />
             <TabBar active={sub} onChange={setSub} tabs={[{ id: 'anotacoes', label: 'Anotações ao vivo' }, { id: 'fotos', label: 'Fotos e croqui' }, { id: 'materiais', label: 'Materiais e compras' }, { id: 'briefing', label: 'Briefing completo' }]} />
             {sub === 'fotos' && <Arquivos osId={osSel.id} clienteId={osSel.cliente_id} categorias={['foto_cliente', 'croqui', 'referencia', 'tecido']} titulo="Fotos da cliente, croqui e referências" ajuda="Suba a foto da cliente, o croqui desenhado na consultoria e as referências. Tudo fica ligado a esta OS e à ficha da cliente." />}
             {sub === 'materiais' && <MateriaisOS osId={osSel.id} />}
@@ -249,7 +241,7 @@ export default function Consultoria({ clientes, os, quizEnvios, agenda = [], onR
               </div>
             )}
             {sub === 'anotacoes' && (
-            <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: 20 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20 }}>
               <div>
                 <Card style={{ marginBottom: 14 }}>
                   <div style={{ textAlign: 'center', marginBottom: 14 }}>
@@ -290,7 +282,7 @@ export default function Consultoria({ clientes, os, quizEnvios, agenda = [], onR
               </div>
               <Card>
                 <h3 style={{ fontWeight: 700, marginBottom: 16 }}>Anotações ao vivo</h3>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
                   {[['estilo', 'Estilo identificado na sessão', 'textarea'], ['referencias', 'Referências discutidas', 'textarea'], ['tecidos_cores', 'Tecidos e cores aprovados', 'textarea'], ['silhueta', 'Silhueta ideal', 'textarea'], ['detalhes', 'Detalhes desejados', 'textarea'], ['restricoes', 'Restrições identificadas', 'textarea'], ['orcamento_disc', 'Orçamento estimado discutido', 'text'], ['proximos_passos', 'Próximos passos', 'textarea']].map(([k, l, t]) => (
                     <Campo key={k} label={l} type={t} value={anotacoes[k]} onChange={v => setAnotacoes(p => ({ ...p, [k]: v }))} />
                   ))}

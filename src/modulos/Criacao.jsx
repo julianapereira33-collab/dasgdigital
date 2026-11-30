@@ -53,6 +53,7 @@ export default function Criacao({ os, clientes, quizEnvios, onRecarregar, onNave
   const cli = osSel ? clientes.find(c => c.id === osSel.cliente_id) : null;
   const quiz = osSel ? quizEnvios.filter(q => q.ordem_servico_id === osSel.id && q.status === 'respondido').sort((a, b) => new Date(b.respondido_em) - new Date(a.respondido_em))[0] : null;
   const notas = briefing?.consultoria_anotacoes?.anotacoes || {};
+  const semDossie = osSel?.tipo_atendimento === 'consultivo'; // My Consultora: atendimento e criação, sem dossiê
 
   useEffect(() => {
     setBriefing(null); setDossie(null); setFichaId(null); setFicha({ medidas: {}, observacoes: '' }); setErro(''); setAviso('');
@@ -156,7 +157,7 @@ export default function Criacao({ os, clientes, quizEnvios, onRecarregar, onNave
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
       {!osSel ? <Card style={{ textAlign: 'center', color: '#9ca3af', padding: 40 }}>Escolha uma OS para ver o briefing e criar o dossiê.</Card> : (
         <>
-          <TabBar active={aba} onChange={setAba} tabs={[{ id: 'briefing', label: 'Briefing' }, { id: 'dossie', label: 'Dossiê' }, { id: 'imagens', label: 'Imagens do vestido' }, { id: 'materiais', label: 'Materiais' }, { id: 'ficha', label: 'Ficha técnica' }]} />
+          <TabBar active={aba} onChange={setAba} tabs={[{ id: 'briefing', label: 'Briefing' }, ...(semDossie ? [] : [{ id: 'dossie', label: 'Dossiê' }]), { id: 'imagens', label: 'Imagens do vestido' }, { id: 'materiais', label: 'Materiais' }, { id: 'ficha', label: 'Ficha técnica' }]} />
 
           {aba === 'briefing' && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, alignItems: 'start' }}>
@@ -179,7 +180,7 @@ export default function Criacao({ os, clientes, quizEnvios, onRecarregar, onNave
             </div>
           )}
 
-          {aba === 'dossie' && dossie && (
+          {aba === 'dossie' && dossie && !semDossie && (
             <Card>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
                 <h3 style={{ fontWeight: 700 }}>Dossiê do vestido {dossie.gerado_por_ia && <Badge label="Rascunho da IA, revise" color="#8b5cf6" />} {dossie.ia_status === 'refazer' && <Badge label="IA refazendo..." color="#f59e0b" />} {dossie.ia_status === 'erro' && <Badge label="IA não conseguiu, tente de novo" color="#dc2626" />}</h3>
@@ -207,9 +208,9 @@ export default function Criacao({ os, clientes, quizEnvios, onRecarregar, onNave
                 <Campo label="Prompt" type="textarea" rows={5} value={prompt} onChange={v => setCampo('imagem_prompt', v)} />
                 <div style={{ display: 'flex', gap: 10 }}>
                   <BtnSecondary small onClick={copiarPrompt} disabled={!prompt}>Copiar prompt</BtnSecondary>
-                  <BtnSecondary small disabled={ocupado} onClick={() => salvarDossie(false)}>Salvar prompt</BtnSecondary>
+                  {!semDossie && <BtnSecondary small disabled={ocupado} onClick={() => salvarDossie(false)}>Salvar prompt</BtnSecondary>}
                 </div>
-                <div style={{ marginTop: 10 }}><Aviso tipo="info">A geração automática dentro do CRM ainda depende de um fluxo no n8n com a chave de imagem da OpenAI. Por enquanto o fluxo é manual, como descrito acima.</Aviso></div>
+                <div style={{ marginTop: 10 }}><Aviso tipo="info">O primeiro croqui é gerado sozinho pela IA e aparece abaixo. Para outras imagens, copie o texto e envie o resultado aqui.</Aviso></div>
               </Card>
               <Arquivos osId={osSel.id} clienteId={osSel.cliente_id} categorias={['imagem_ia', 'croqui', 'referencia']} titulo="Imagens e croquis" />
             </div>

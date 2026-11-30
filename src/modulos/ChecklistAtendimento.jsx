@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
-import { enviarWhatsApp, msgConfirmacaoEvento, whatsappConfigurado } from '../lib/whatsapp.js';
+import { enviarWhatsApp, msgConfirmacaoEvento, whatsappConfigurado, abrirChamadaWhatsApp } from '../lib/whatsapp.js';
 import { enviarQuizPorWhatsApp } from '../lib/api.js';
 import { tipoDaOS } from './tiposAtendimento.js';
 import { Badge, Card, BtnPrimary, BtnSecondary, Campo, Aviso, fmtDateTime, erroDeSchema } from './ui.jsx';
@@ -45,7 +45,6 @@ export default function ChecklistAtendimento({ os, cliente, agenda, quizEnvios, 
   const [aviso, setAviso] = useState('');
   const [valor, setValor] = useState(os.consultoria_valor ?? (tipoDaOS(os).preco || ''));
   const [linkPg, setLinkPg] = useState(os.link_pagamento || '');
-  const [meet, setMeet] = useState(os.link_meet || s.ev?.link_meet || '');
 
   const tel = cliente?.telefone;
   const semZap = !whatsappConfigurado() || !tel;
@@ -72,7 +71,7 @@ export default function ChecklistAtendimento({ os, cliente, agenda, quizEnvios, 
     const v = cobra && valor !== '' ? ` (investimento de ${brl(valor)})` : '';
     const msg = cobra
       ? `Olá, ${primeiroNome(cliente?.nome)}! 💛 Seu horário na Maison Das G está reservado: ${tipoDaOS(os).label} em ${quando}.\n\nPara confirmar, conclua o pagamento${v}:\n${linkPg.trim()}\n\nAssim que o pagamento for confirmado eu te envio o questionário do atendimento e, depois dele respondido, o horário fica confirmado.`
-      : msgConfirmacaoEvento({ nomeCliente: cliente?.nome, tipoLabel: tipoDaOS(os).label.toLowerCase(), data: s.ev.data_hora, local: s.ev.local, linkMeet: s.ev.link_meet || meet });
+      : msgConfirmacaoEvento({ nomeCliente: cliente?.nome, tipoLabel: tipoDaOS(os).label.toLowerCase(), data: s.ev.data_hora, local: s.ev.local });
     await enviar(msg);
     const { error } = await supabase.from('agenda').update({ confirmacao_enviada_em: new Date().toISOString(), confirmacao_mensagem: msg, status: 'aguardando_confirmacao', lembrete_pagamento_em: new Date().toISOString() }).eq('id', s.ev.id);
     if (error) throw new Error(msgErro(error));
@@ -115,13 +114,9 @@ export default function ChecklistAtendimento({ os, cliente, agenda, quizEnvios, 
     const { error } = await supabase.from('ordens_servico').update({ pagamento_status: os.pagamento_link_enviado_em ? 'link_enviado' : 'pendente', pago_em: null }).eq('id', os.id);
     if (error) throw new Error(msgErro(error));
   });
-  const enviarMeet = () => executar('meet', async () => {
-    if (!meet.trim()) throw new Error('Cole o link da videoconferência.');
-    const { error: e1 } = await supabase.from('ordens_servico').update({ link_meet: meet.trim() }).eq('id', os.id);
-    if (e1) throw new Error(msgErro(e1));
-    if (s.ev) await supabase.from('agenda').update({ link_meet: meet.trim() }).eq('id', s.ev.id);
-    const quando = s.ev ? ` em ${new Date(s.ev.data_hora).toLocaleString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : '';
-    await enviar(`Olá, ${primeiroNome(cliente?.nome)}! Este é o link da nossa videoconferência${quando}:\n\n${meet.trim()}\n\nÉ só clicar no horário combinado. Até lá!`);
+  const avisarVideo = () => executar('meet', async () => {
+    const quando = s.ev ? ` no horário combinado (${fmtDateTime(s.ev.data_hora)})` : '';
+    await enviar(`Olá, ${primeiroNome(cliente?.nome)}! A nossa conversa será por chamada de vídeo aqui no WhatsApp${quando}. É só atender. Até lá!`);
     const { error } = await supabase.from('ordens_servico').update({ meet_enviado_em: new Date().toISOString() }).eq('id', os.id);
     if (error) throw new Error(msgErro(error));
     return 'Link da videoconferência enviado.';
@@ -173,9 +168,9 @@ export default function ChecklistAtendimento({ os, cliente, agenda, quizEnvios, 
         {s.agendado && !s.confirmado && <BtnSecondary small disabled={!!ocupado} onClick={marcarConfirmado}>Confirmar manualmente</BtnSecondary>}
       </Passo>
 
-      <Passo ok={!!os.meet_enviado_em} titulo="Link da videoconferência" detalhe={os.meet_enviado_em ? `Enviado em ${fmtDateTime(os.meet_enviado_em)}` : 'Ainda não enviado.'}>
-        <Campo label="Link (Meet/Zoom)" value={meet} onChange={setMeet} placeholder="https://meet.google.com/..." />
-        <BtnPrimary small disabled={semZap || !!ocupado} onClick={enviarMeet}>{ocupado === 'meet' ? 'Enviando...' : os.meet_enviado_em ? 'Reenviar link' : 'Enviar link da videoconferência'}</BtnPrimary>
+      <Passo ok={!!os.meet_enviado_em} titulo="Chamada de vídeo pelo WhatsApp" detalhe={os.meet_enviado_em ? `Aviso enviado em ${fmtDateTime(os.meet_enviado_em)}` : 'Cliente ainda não avisada.'}>
+        <BtnSecondary small disabled={semZap} onClick={() => abrirChamadaWhatsApp(cliente?.telefone)}>📹 Chamar por vídeo</BtnSecondary>{' '}
+        <BtnPrimary small disabled={semZap || !!ocupado} onClick={avisarVideo}>{ocupado === 'meet' ? 'Enviando...' : os.meet_enviado_em ? 'Reenviar aviso' : 'Avisar a cliente'}</BtnPrimary>
       </Passo>
 
       {s.pronta && (

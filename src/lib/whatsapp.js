@@ -34,13 +34,45 @@ export async function enviarWhatsApp({ telefone, nome, mensagem }) {
   }
 }
 
+// Envia imagem, vídeo ou PDF (link temporário do armazenamento do CRM) pelo mesmo webhook.
+export async function enviarMidiaWhatsApp({ telefone, nome, url: arquivo, nomeArquivo, legenda }) {
+  const url = import.meta.env.VITE_N8N_ENVIAR_URL;
+  if (!url) return { ok: false, erro: 'Envio de WhatsApp ainda não configurado (falta VITE_N8N_ENVIAR_URL na Vercel).' };
+  const phone = normalizarTelefone(telefone);
+  if (!phone) return { ok: false, erro: 'Cliente sem telefone cadastrado.' };
+  const ext = (String(nomeArquivo).split('.').pop() || '').toLowerCase();
+  const mime = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', mov: 'video/quicktime', pdf: 'application/pdf' }[ext] || 'application/octet-stream';
+  const mediatype = mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : 'document';
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-dasg-secret': import.meta.env.VITE_N8N_ENVIAR_SECRET || '' },
+      // "mensagem" é o texto que fica registrado na conversa e a legenda do arquivo
+      body: JSON.stringify({ phone, nome: nome || '', mensagem: legenda || `📎 ${nomeArquivo}`, media_url: arquivo, mediatype, mimetype: mime, file_name: nomeArquivo }),
+    });
+    if (!r.ok) return { ok: false, erro: 'O envio do arquivo falhou (HTTP ' + r.status + '). Confira o telefone e se o WhatsApp da Das G está conectado.' };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: 'Não consegui falar com o n8n: ' + e.message };
+  }
+}
+
+// Abre a conversa no WhatsApp Web numa janela ao lado do CRM; a chamada de vídeo é iniciada lá.
+export function abrirChamadaWhatsApp(telefone) {
+  const phone = normalizarTelefone(telefone);
+  if (!phone) return false;
+  const w = Math.round((window.screen?.availWidth || 1400) / 2);
+  const h = window.screen?.availHeight || 900;
+  window.open(`https://web.whatsapp.com/send?phone=${phone}`, 'whatsappDasG', `popup=yes,left=0,top=0,width=${w},height=${h}`);
+  return true;
+}
+
 // Mensagens-padrão (editáveis na tela antes de enviar)
-export function msgConfirmacaoEvento({ nomeCliente, tipoLabel, data, local, linkMeet }) {
+export function msgConfirmacaoEvento({ nomeCliente, tipoLabel, data, local }) {
   const primeiro = (nomeCliente || '').split(' ')[0] || 'tudo bem';
   const quando = new Date(data).toLocaleString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   let m = `Olá, ${primeiro}! Aqui é da DAS G. Seu horário de *${tipoLabel}* está reservado para *${quando}*.`;
   if (local) m += `\nLocal: ${local}.`;
-  if (linkMeet) m += `\nLink da videochamada: ${linkMeet}`;
   m += '\n\nPode me confirmar respondendo *SIM*? Se precisar remarcar, é só avisar.';
   return m;
 }
