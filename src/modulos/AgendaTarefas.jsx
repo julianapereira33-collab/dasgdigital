@@ -364,7 +364,7 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
     );
   };
   const chipTarefa = (t) => (
-    <div key={'t' + t.id} onClick={(ev) => { ev.stopPropagation(); abrirTarefa(t); }} style={{ background: '#f3f4f6', border: '1px dashed #9ca3af', borderRadius: 4, padding: '2px 6px', marginBottom: 4, fontSize: 10, cursor: 'pointer', color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>☑ {t.titulo}</div>
+    <div key={'t' + t.id} onClick={(ev) => { ev.stopPropagation(); abrirTarefa(t); }} style={{ background: '#f3f4f6', border: '1px dashed #9ca3af', borderRadius: 4, padding: '2px 6px', marginBottom: 4, fontSize: 10, cursor: 'pointer', color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>☑ {t.hora ? t.hora.slice(0, 5) + ' ' : ''}{t.titulo}</div>
   );
 
   return (
@@ -450,7 +450,7 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
                   </Card>
                 );
               })}
-              {tarefasDoDia(cursor).map(t => <Card key={t.id} onClick={() => abrirTarefa(t)} style={{ cursor: 'pointer', padding: 12 }}>☑ <b>{t.titulo}</b> <span style={{ color: '#9ca3af', fontSize: 12 }}>· tarefa · {(DEPARTAMENTOS[depT(t)] || {}).curto}</span></Card>)}
+              {tarefasDoDia(cursor).map(t => <Card key={t.id} onClick={() => abrirTarefa(t)} style={{ cursor: 'pointer', padding: 12 }}>☑ <b>{t.titulo}</b> <span style={{ color: '#9ca3af', fontSize: 12 }}>· {t.hora ? t.hora.slice(0, 5) + ' · ' : ''}{t.origem === 'nota' ? 'nota/tarefa' : 'tarefa'} · {(DEPARTAMENTOS[depT(t)] || {}).curto}</span></Card>)}
             </div>
           )}
 

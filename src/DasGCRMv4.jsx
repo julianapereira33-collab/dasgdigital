@@ -13,7 +13,9 @@ import ProvasOS from './modulos/Provas.jsx';
 import PedidosVenda from './modulos/PedidosVenda.jsx';
 import Processos from './modulos/Processos.jsx';
 import CriacaoOS from './modulos/Criacao.jsx';
-import Notas from './modulos/Notas.jsx';
+import Mural from './modulos/Mural.jsx';
+import MenuTopo from './modulos/MenuTopo.jsx';
+import Roleta from './modulos/Roleta.jsx';
 import React, { useState, useRef, useEffect } from 'react';
 import { supabase } from './lib/supabaseClient.js';
 import CadastroProduto from './modulos/CadastroProduto.jsx';
@@ -1182,7 +1184,7 @@ export default function DasGCRM() {
   const abrirOS = (id) => { setOsFocoId(id); setPagina('os'); };
   const [foco, setFoco] = useState({ clienteId: '', tick: 0 });
   const abrirCom = (pagina, clienteId) => { setFoco(f => ({ clienteId, tick: f.tick + 1 })); setPagina(pagina); };
-  const [gruposAbertos, setGruposAbertos] = useState({ 'Painel': true, '1 · Atendimento': true });
+  const [chatAberto, setChatAberto] = useState(false);
   const [clientes, setClientes] = useState([]);
   const [os, setOs] = useState([]);
   const [leads, setLeads] = useState([]);
@@ -1449,7 +1451,7 @@ export default function DasGCRM() {
     { id: 'feedback', label: 'Feedback' },
     { id: 'relatorios', label: 'Relatórios' },
     { id: 'produtos', label: 'Cadastro de Produto', dot: produtos.filter(p => (p.status_geral || 'em_aprovacao') === 'em_aprovacao').length },
-    { id: 'notas', label: 'Notas e lembretes', dot: tarefas.filter(t => t.origem === 'nota' && t.status !== 'concluida' && t.prazo && t.prazo <= new Date().toLocaleDateString('sv-SE')).length },
+    { id: 'notas', label: 'Notas e Tarefas', dot: tarefas.filter(t => t.origem === 'nota' && t.status !== 'concluida' && t.prazo && t.prazo <= new Date().toLocaleDateString('sv-SE')).length },
   ];
   const GRUPOS = [
     { titulo: 'Painel', ids: ['dashboard', 'notas', 'central', 'fluxo', 'tarefas'] },
@@ -1472,7 +1474,7 @@ export default function DasGCRM() {
         onSalvarVariante={salvarVariante} onRemoverVariante={removerVariante} onEscolherMosaico={escolherMosaico} />;
       case 'dashboard': return <Painel onRecarregar={recarregar} os={os} clientes={clientes} leads={leads} agenda={agenda} provas={provas} quizEnvios={quizEnvios} tarefas={tarefas} produtos={produtos} onNavegar={setPagina} onAbrirOS={abrirOS} />;
       case 'agenda': return <AgendaTarefas agenda={agenda} tarefas={tarefas} clientes={clientes} os={os} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={setPagina} />;
-      case 'notas': return <div><h1 style={{ fontSize: 24, fontWeight: 700 }}>Notas e lembretes</h1><p style={{ color: '#6b7280', margin: '4px 0 16px' }}>Cada nota tem data e também aparece na Agenda nesse dia.</p><Notas tarefas={tarefas} onRecarregar={recarregar} /></div>;
+      case 'notas': return <Mural tarefas={tarefas} colaboradores={colaboradores} onRecarregar={recarregar} />;
       case 'tarefas': return <CentralTarefas tarefas={tarefas} clientes={clientes} onRecarregar={recarregar} />;
       case 'fluxo': return <FluxoPainel os={os} clientes={clientes} provas={provas} agenda={agenda} quizEnvios={quizEnvios} tarefas={tarefas} onAbrirOS={abrirOS} />;
       case 'clientes': return <Clientes clientes={clientes} os={os} quizEnvios={quizEnvios} agenda={agenda} onRecarregar={recarregar} onSalvar={salvarCliente} onIrFluxo={() => setPagina('fluxo')} onNavegar={setPagina} onAbrirOS={abrirOS} onAbrirCom={abrirCom} produtos={produtos} />;
@@ -1505,60 +1507,15 @@ export default function DasGCRM() {
   return (
     <>
       <style>{css}</style>
-      <div style={{ display: 'flex', minHeight: '100vh' }}>
-        {/* Sidebar */}
-        <div style={{ width: 240, background: '#111', flexShrink: 0, display: 'flex', flexDirection: 'column', position: 'fixed', top: 0, left: 0, height: '100vh', overflowY: 'auto', zIndex: 10 }}>
-          {/* Logo */}
-          <div style={{ padding: '20px 16px', borderBottom: '1px solid #222', textAlign: 'center' }}>
-            <img src={`data:image/jpeg;base64,${LOGO_B64}`} alt="Das G Logo" style={{ maxWidth: 160, maxHeight: 80, objectFit: 'contain' }} />
-          </div>
-
-          {/* Nav */}
-          <nav style={{ flex: 1, padding: '12px 0' }}>
-            {GRUPOS.map(g => {
-              const ativo = g.itens.some(n => n.id === pagina);
-              const aberto = ativo || gruposAbertos[g.titulo];
-              const total = g.itens.reduce((t, n) => t + (n.dot || 0), 0);
-              return (
-                <div key={g.titulo}>
-                  <button onClick={() => setGruposAbertos(o => ({ ...o, [g.titulo]: !aberto }))} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', padding: '10px 20px', border: 'none', background: 'none', color: ativo ? '#c4a45a' : '#d1d5db', fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', cursor: 'pointer' }}>
-                    <span>{aberto ? '▾' : '▸'} {g.titulo}</span>
-                    {!aberto && total > 0 && <span style={{ background: '#c4a45a', color: '#111', borderRadius: 10, padding: '1px 7px', fontSize: 11 }}>{total}</span>}
-                  </button>
-                  {aberto && g.itens.map(n => (
-                    <button key={n.id} onClick={() => setPagina(n.id)} style={{
-                      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                      width: '100%', padding: '8px 20px 8px 34px', border: 'none', background: pagina === n.id ? '#1a1a1a' : 'none',
-                      color: pagina === n.id ? '#c4a45a' : '#9ca3af', textAlign: 'left', fontSize: 13, fontWeight: pagina === n.id ? 700 : 400, cursor: 'pointer',
-                      borderLeft: pagina === n.id ? '3px solid #c4a45a' : '3px solid transparent',
-                    }}>
-                      {n.label}
-                      {n.dot > 0 && <span style={{ background: '#c4a45a', color: '#111', borderRadius: 10, padding: '1px 7px', fontSize: 11, fontWeight: 700 }}>{n.dot}</span>}
-                    </button>
-                  ))}
-                </div>
-              );
-            })}
-          </nav>
-
-          {/* Footer */}
-          <div style={{ padding: '16px 20px', borderTop: '1px solid #222', fontSize: 11, color: '#4b5563' }}>
-            Das G Digital v4 · 2024
-            <div style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <span style={{ color: '#9ca3af', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{session.user.email}</span>
-              <button onClick={() => supabase.auth.signOut()} style={{ background: 'none', border: 'none', color: '#c4a45a', cursor: 'pointer', fontSize: 11, textDecoration: 'underline', flexShrink: 0 }}>Sair</button>
-            </div>
-          </div>
-        </div>
-
-        {/* Main */}
-        <div style={{ marginLeft: 240, flex: 1, minHeight: '100vh', background: '#f9fafb' }}>
-          <div style={{ padding: '32px 32px' }}>
-            {renderPagina()}
-          </div>
-        </div>
+      <div style={{ minHeight: '100vh', background: '#f9fafb' }}>
+        <MenuTopo grupos={GRUPOS} pagina={pagina} onNavegar={setPagina} logo={`data:image/jpeg;base64,${LOGO_B64}`} email={session.user.email} onSair={() => supabase.auth.signOut()} />
+        <main style={{ padding: '24px 24px 110px' }}>
+          {renderPagina()}
+        </main>
       </div>
-      <AssistenteChat contexto={`Tela atual do CRM: ${(nav.find(n => n.id === pagina) || {}).label || pagina}. ${os.filter(o => o.status_idx < TOTAL_ETAPAS).length} OS abertas, ${clientes.length} clientes.`} />
+      <Roleta pagina={pagina} onNavegar={setPagina} onDuvidas={() => setChatAberto(true)} funcoes={nav} salvos={session.user.user_metadata?.roleta}
+        onSalvar={async (ids) => { const { error } = await supabase.auth.updateUser({ data: { roleta: ids } }); if (error) throw error; }} />
+      <AssistenteChat aberto={chatAberto} onFechar={() => setChatAberto(false)} contexto={`Tela atual do CRM: ${(nav.find(n => n.id === pagina) || {}).label || pagina}. ${os.filter(o => o.status_idx < TOTAL_ETAPAS).length} OS abertas, ${clientes.length} clientes.`} />
     </>
   );
 }

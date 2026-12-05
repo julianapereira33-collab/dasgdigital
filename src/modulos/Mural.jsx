@@ -1,0 +1,188 @@
+import { useState } from 'react';
+import { supabase } from '../lib/supabaseClient.js';
+import { AGENDAS } from './CentralTarefas.jsx';
+import { finLiberada } from './PortaoFinanceira.jsx';
+import { Card, BtnPrimary, BtnSecondary, BtnDanger, Aviso, Drawer, Campo, erroDeSchema } from './ui.jsx';
+
+// Mural de notas e tarefas (mesma tabela "tarefas", então tudo aparece na Agenda no dia do prazo).
+// Quatro visões: post-it, lista, prioridade e setores. A cor vem do prazo.
+
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const emDias = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
+
+// Cor pelo andamento: vermelho = a fazer, amarelo = fazendo, verde = feito. O atraso aparece escrito.
+const CORES = {
+  pendente: { fundo: '#fee2e2', borda: '#dc2626', texto: '#991b1b', rotulo: 'A fazer' },
+  em_andamento: { fundo: '#fef9c3', borda: '#ca8a04', texto: '#854d0e', rotulo: 'Fazendo' },
+  concluida: { fundo: '#dcfce7', borda: '#16a34a', texto: '#166534', rotulo: 'Feito' },
+};
+export const situacao = (t) => CORES[t.status] ? t.status : 'pendente';
+const atrasada = (t) => t.status !== 'concluida' && !!t.prazo && t.prazo < emDias(0);
+const feitaHoje = (t) => t.status === 'concluida' && !!t.concluida_em && iso(new Date(t.concluida_em)) === emDias(0);
+const quando = (t) => {
+  if (!t.prazo) return 'Sem data';
+  const dia = t.prazo === emDias(0) ? 'Hoje' : t.prazo === emDias(1) ? 'Amanhã'
+    : new Date(t.prazo + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  return dia + (t.hora ? ' · ' + t.hora.slice(0, 5) : '');
+};
+const ordem = (a, b) => `${a.prazo || '9999'} ${a.hora || '99'}`.localeCompare(`${b.prazo || '9999'} ${b.hora || '99'}`);
+const setorDe = (t) => AGENDAS[t.departamento] ? t.departamento : 'adm';
+const PRIORIDADES = [['alta', 'Prioridade alta'], ['normal', 'Prioridade normal'], ['baixa', 'Prioridade baixa']];
+const prioDe = (t) => ['alta', 'baixa'].includes(t.prioridade) ? t.prioridade : 'normal';
+const VISOES = [['postit', 'Post-it'], ['lista', 'Lista'], ['prioridade', 'Prioridade'], ['setores', 'Setores']];
+const lerVisao = () => { try { const v = localStorage.getItem('mural_visao'); return VISOES.some(([k]) => k === v) ? v : 'postit'; } catch { return 'postit'; } };
+const sel = { padding: '7px 10px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 13, fontFamily: 'inherit', background: '#fff' };
+
+export default function Mural({ tarefas = [], colaboradores = [], onRecarregar }) {
+  const [visao, setVisao] = useState(lerVisao);
+  const [periodo, setPeriodo] = useState('abertas');
+  const [setor, setSetor] = useState('');
+  const [colab, setColab] = useState('');
+  const [form, setForm] = useState(null);
+  const [erro, setErro] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+
+  const liberada = finLiberada();
+  const setores = Object.entries(AGENDAS).filter(([, a]) => !a.privada || liberada);
+  const permitidas = tarefas.filter(t => liberada || !AGENDAS[setorDe(t)]?.privada);
+  const nomes = [...new Set([...colaboradores.filter(c => c.ativo !== false).map(c => c.nome), ...permitidas.map(t => t.responsavel).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
+  const lista = permitidas
+    .filter(t => periodo === 'feitas' ? t.status === 'concluida' : (t.status !== 'concluida' || feitaHoje(t)) && (periodo !== 'hoje' || feitaHoje(t) || (t.prazo && t.prazo <= emDias(0))))
+    .filter(t => !setor || setorDe(t) === setor)
+    .filter(t => !colab || t.responsavel === colab)
+    .sort(ordem);
+
+  const trocarVisao = (v) => { setVisao(v); try { localStorage.setItem('mural_visao', v); } catch { /* só não lembra a escolha */ } };
+  const mudar = (k) => (v) => setForm(f => ({ ...f, [k]: v }));
+  const nova = () => { setErro(''); setForm({ id: null, titulo: '', descricao: '', prazo: emDias(0), hora: '', departamento: setor || 'adm', responsavel: colab, prioridade: 'normal' }); };
+  const abrir = (t) => { setErro(''); setForm({ id: t.id, titulo: t.titulo || '', descricao: t.descricao || '', prazo: t.prazo || '', hora: (t.hora || '').slice(0, 5), horaAntes: t.hora, departamento: setorDe(t), responsavel: t.responsavel || '', prioridade: prioDe(t) }); };
+
+  async function executar(consulta) {
+    setOcupado(true); setErro('');
+    const { error } = await consulta;
+    if (error) { setErro(erroDeSchema(error) ? 'Falta aplicar a atualização do banco (campo de hora). ' + error.message : 'Não consegui salvar: ' + error.message); setOcupado(false); return false; }
+    await onRecarregar(); setOcupado(false); return true;
+  }
+  async function salvar() {
+    if (!form.titulo.trim()) { setErro('Escreva o tema.'); return; }
+    if (form.hora && !form.prazo) { setErro('Escolha a data para usar a hora.'); return; }
+    const linha = { titulo: form.titulo.trim(), descricao: form.descricao.trim() || null, prazo: form.prazo || null, departamento: form.departamento || 'adm', responsavel: form.responsavel || null, prioridade: form.prioridade };
+    if (form.hora || form.horaAntes) linha.hora = form.hora || null;
+    const ok = await executar(form.id ? supabase.from('tarefas').update(linha).eq('id', form.id) : supabase.from('tarefas').insert({ ...linha, status: 'pendente', origem: 'nota' }));
+    if (ok) setForm(null);
+  }
+  const status = (t, st) => executar(supabase.from('tarefas').update({ status: st, concluida_em: st === 'concluida' ? new Date().toISOString() : null }).eq('id', t.id));
+  async function excluir() {
+    if (!window.confirm('Excluir esta nota/tarefa?')) return;
+    if (await executar(supabase.from('tarefas').delete().eq('id', form.id))) setForm(null);
+  }
+
+  const botoes = (t) => (
+    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }} onClick={e => e.stopPropagation()}>
+      {Object.entries(CORES).map(([k, c]) => {
+        const ativo = situacao(t) === k;
+        return <button key={k} type="button" aria-pressed={ativo} disabled={ocupado} onClick={() => !ativo && status(t, k)} style={{ padding: '5px 9px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer', border: `1px solid ${c.borda}`, background: ativo ? c.borda : '#fff', color: ativo ? '#fff' : c.texto }}>{c.rotulo}</button>;
+      })}
+    </div>
+  );
+  const quem = (t) => [AGENDAS[setorDe(t)]?.curto || AGENDAS[setorDe(t)]?.label, t.responsavel].filter(Boolean).join(' · ');
+  const titulo = (t) => <button type="button" onClick={e => { e.stopPropagation(); abrir(t); }} style={{ border: 'none', background: 'none', padding: 0, textAlign: 'left', fontWeight: 700, fontSize: 14, fontFamily: 'inherit', cursor: 'pointer', color: '#111', overflowWrap: 'anywhere', textDecoration: t.status === 'concluida' ? 'line-through' : 'none' }}>{t.titulo}</button>;
+
+  const postit = (t) => {
+    const c = CORES[situacao(t)];
+    return (
+      <div key={t.id} data-nota={t.titulo} data-situacao={situacao(t)} onClick={() => abrir(t)} style={{ background: c.fundo, borderTop: `5px solid ${c.borda}`, padding: 12, display: 'flex', flexDirection: 'column', gap: 6, minHeight: 150, cursor: 'pointer', boxShadow: '0 2px 6px rgba(0,0,0,.10)' }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: c.texto }}>{atrasada(t) ? '⚠ Atrasada · ' : ''}{quando(t)}{prioDe(t) === 'alta' ? ' · ★ Alta' : ''}</div>
+        {titulo(t)}
+        {t.descricao && <div style={{ fontSize: 13, color: '#374151', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{t.descricao}</div>}
+        <div style={{ flex: 1 }} />
+        <div style={{ fontSize: 12, color: '#4b5563' }}>{quem(t)}</div>
+        {botoes(t)}
+      </div>
+    );
+  };
+  const linha = (t) => {
+    const c = CORES[situacao(t)];
+    return (
+      <Card key={t.id} onClick={() => abrir(t)} style={{ padding: '10px 12px', borderLeft: `6px solid ${c.borda}`, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', cursor: 'pointer' }}>
+        <div style={{ flex: 1, minWidth: 200 }}>
+          {titulo(t)}
+          <div style={{ fontSize: 12, color: '#6b7280' }}>{[quem(t), t.descricao?.split('\n')[0]].filter(Boolean).join(' — ')}</div>
+        </div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: c.texto }}>{atrasada(t) ? '⚠ Atrasada · ' : ''}{quando(t)}</div>
+        {botoes(t)}
+      </Card>
+    );
+  };
+  const grade = (itens) => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 14 }}>{itens.map(postit)}</div>;
+  const colunas = (grupos) => (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 14, alignItems: 'start' }}>
+      {grupos.map(([chave, nome, cor, itens]) => (
+        <section key={chave} aria-label={nome} style={{ background: '#f9fafb', borderRadius: 10, padding: 10 }}>
+          <h3 style={{ fontSize: 14, fontWeight: 800, marginBottom: 10, color: cor }}>{nome} ({itens.length})</h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{itens.map(postit)}</div>
+        </section>
+      ))}
+    </div>
+  );
+  const blocosLista = () => {
+    const h = emDias(0);
+    const abertas = lista.filter(t => t.status !== 'concluida');
+    const blocos = periodo === 'feitas' ? [['Concluídas', lista]] : [
+      ['Atrasadas', abertas.filter(t => t.prazo && t.prazo < h)], ['Hoje', abertas.filter(t => t.prazo === h)],
+      ['Próximas', abertas.filter(t => t.prazo && t.prazo > h)], ['Sem data', abertas.filter(t => !t.prazo)],
+      ['Feitas hoje', lista.filter(t => t.status === 'concluida')]];
+    return blocos.filter(([, itens]) => itens.length).map(([nome, itens]) => (
+      <section key={nome} aria-label={nome} style={{ marginBottom: 18 }}>
+        <h3 style={{ fontSize: 14, fontWeight: 800, marginBottom: 8 }}>{nome} ({itens.length})</h3>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{itens.map(linha)}</div>
+      </section>
+    ));
+  };
+  const aba = (ativo) => ({ padding: '7px 16px', borderRadius: 20, border: 'none', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: ativo ? '#111' : '#f3f4f6', color: ativo ? '#fff' : '#374151' });
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <h1 style={{ fontSize: 24, fontWeight: 700 }}>Notas e Tarefas</h1>
+        <BtnPrimary onClick={nova}>+ Nova nota/tarefa</BtnPrimary>
+      </div>
+      <p style={{ color: '#6b7280', margin: '4px 0 14px', fontSize: 13 }}>Vermelho = a fazer · Amarelo = fazendo · Verde = feito. Tudo com data aparece na Agenda.</p>
+      {erro && !form && <Aviso tipo="erro">{erro}</Aviso>}
+      <div role="group" aria-label="Visão" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+        {VISOES.map(([k, l]) => <button key={k} type="button" aria-pressed={visao === k} onClick={() => trocarVisao(k)} style={aba(visao === k)}>{l}</button>)}
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+        <select aria-label="Mostrar" value={periodo} onChange={e => setPeriodo(e.target.value)} style={sel}><option value="abertas">Em aberto e feitas hoje</option><option value="hoje">Hoje e atrasadas</option><option value="feitas">Concluídas</option></select>
+        <select aria-label="Filtrar por setor" value={setor} onChange={e => setSetor(e.target.value)} style={sel}><option value="">Todos os setores</option>{setores.map(([k, a]) => <option key={k} value={k}>{a.label}</option>)}</select>
+        <select aria-label="Filtrar por colaborador" value={colab} onChange={e => setColab(e.target.value)} style={sel}><option value="">Todos os colaboradores</option>{nomes.map(n => <option key={n} value={n}>{n}</option>)}</select>
+      </div>
+
+      {lista.length === 0 ? <Card style={{ textAlign: 'center', color: '#9ca3af' }}>Nada por aqui com esses filtros.</Card>
+        : visao === 'postit' ? grade(lista)
+        : visao === 'lista' ? blocosLista()
+        : visao === 'prioridade' ? colunas(PRIORIDADES.map(([k, l]) => [k, l, '#374151', lista.filter(t => prioDe(t) === k)]))
+        : colunas(setores.map(([k, a]) => [k, a.label, a.cor, lista.filter(t => setorDe(t) === k)]).filter(g => g[3].length))}
+
+      <Drawer open={!!form} onClose={() => setForm(null)} title={form?.id ? 'Editar nota/tarefa' : 'Nova nota/tarefa'}>
+        {form && <div>
+          {erro && <Aviso tipo="erro">{erro}</Aviso>}
+          <Campo label="Tema *" value={form.titulo} onChange={mudar('titulo')} />
+          <Campo label="Descrição / obs" type="textarea" rows={5} value={form.descricao} onChange={mudar('descricao')} />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <Campo label="Data / prazo" type="date" value={form.prazo} onChange={mudar('prazo')} />
+            <Campo label="Hora (opcional)" type="time" value={form.hora} onChange={mudar('hora')} />
+          </div>
+          <Campo label="Setor" value={form.departamento} onChange={mudar('departamento')} options={setores.map(([value, a]) => ({ value, label: a.label }))} />
+          <Campo label="Colaborador" value={form.responsavel} onChange={mudar('responsavel')} options={nomes.map(n => ({ value: n, label: n }))} ajuda={nomes.length ? '' : 'Nenhum colaborador cadastrado. Cadastre em 2 · Cadastro.'} />
+          <Campo label="Prioridade" value={form.prioridade} onChange={mudar('prioridade')} options={[{ value: 'alta', label: 'Alta' }, { value: 'normal', label: 'Normal' }, { value: 'baixa', label: 'Baixa' }]} />
+          <div style={{ display: 'flex', gap: 10 }}>
+            <BtnPrimary onClick={salvar} disabled={ocupado}>{ocupado ? 'Salvando...' : 'Salvar'}</BtnPrimary>
+            <BtnSecondary onClick={() => setForm(null)}>Fechar</BtnSecondary>
+            {form.id && <BtnDanger onClick={excluir}>Excluir</BtnDanger>}
+          </div>
+        </div>}
+      </Drawer>
+    </div>
+  );
+}

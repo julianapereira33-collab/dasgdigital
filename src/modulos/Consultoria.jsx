@@ -294,12 +294,12 @@ export default function Consultoria({ clientes, os, quizEnvios, onRecarregar, on
           )}
 
           {mostrarQ && (
-            <div style={{ position: 'fixed', bottom: 80, right: 20, width: 420, background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, boxShadow: '0 8px 32px rgba(0,0,0,0.12)', zIndex: 50, padding: 16, maxHeight: '70vh', overflowY: 'auto' }}>
+            <div style={{ position: 'fixed', bottom: 150, right: 20, width: 420, maxWidth: 'calc(100vw - 40px)', background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, boxShadow: '0 8px 32px rgba(0,0,0,0.12)', zIndex: 50, padding: 16, maxHeight: '70vh', overflowY: 'auto' }}>
               <div style={{ fontWeight: 700, marginBottom: 12 }}>Briefing completo da cliente</div>
               {quizSel?.status === 'respondido' ? <BriefingQuiz respostas={quizSel.respostas} compacto /> : <div style={{ color: '#9ca3af', fontSize: 13 }}>A cliente ainda não respondeu o quiz.</div>}
             </div>
           )}
-          {osSel && <button onClick={() => setMostrarQ(m => !m)} title="Briefing completo" style={{ position: 'fixed', bottom: 24, right: 24, width: 48, height: 48, borderRadius: '50%', background: '#3b82f6', color: '#fff', border: 'none', fontWeight: 700, fontSize: 16, cursor: 'pointer', boxShadow: '0 4px 12px rgba(0,0,0,0.2)' }}>Q</button>}
+          {osSel && <button onClick={() => setMostrarQ(m => !m)} title="Briefing completo" style={{ position: 'fixed', bottom: 94, right: 26, width: 48, height: 48, borderRadius: '50%', background: '#3b82f6', color: '#fff', border: 'none', fontWeight: 700, fontSize: 16, cursor: 'pointer', boxShadow: '0 4px 12px rgba(0,0,0,0.2)' }}>Q</button>}
         </div>
       )}
     </div>
