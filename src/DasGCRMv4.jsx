@@ -20,6 +20,7 @@ import Financeiro from './modulos/Financeiro.jsx';
 import FichasTecnicas from './modulos/FichasTecnicas.jsx';
 import CentralCompras from './modulos/CentralCompras.jsx';
 import Relatorios from './modulos/Relatorios.jsx';
+import CadastroTecidos from './modulos/CadastroTecidos.jsx';
 import React, { useState, useRef, useEffect } from 'react';
 import { supabase } from './lib/supabaseClient.js';
 import CadastroProduto from './modulos/CadastroProduto.jsx';
@@ -1233,6 +1234,7 @@ export default function DasGCRM() {
     { id: 'financeiro', label: 'Financeiro' },
     { id: 'compras', label: 'Central de Compras' },
     { id: 'fichas', label: 'Fichas Técnicas' },
+    { id: 'tecidos', label: 'Cadastro de Tecidos' },
     { id: 'marketing', label: 'Central de Marketing' },
     { id: 'feedback', label: 'Feedback' },
     { id: 'relatorios', label: 'Relatórios' },
@@ -1247,7 +1249,7 @@ export default function DasGCRM() {
     { titulo: '4 · Orçamento e Venda', ids: ['orcamentos', 'pedidosvenda'] },
     { titulo: '5 · Ordem de Serviço', ids: ['os', 'fichas', 'provas', 'compras'] },
     { titulo: 'Gestão', ids: ['processos', 'financeiro', 'marketing', 'feedback', 'relatorios'] },
-    { titulo: 'Catálogo', ids: ['produtos'] },
+    { titulo: 'Catálogo', ids: ['produtos', 'tecidos'] },
   ].map(g => ({ ...g, itens: g.ids.map(id => nav.find(n => n.id === id)).filter(Boolean) }));
 
   const renderPagina = () => {
@@ -1276,6 +1278,7 @@ export default function DasGCRM() {
       case 'provas': return <ProvasOS os={os} clientes={clientes} onRecarregar={recarregar} />;
       case 'financeiro': return <Financeiro clientes={clientes} os={os} />;
       case 'compras': return <CentralCompras clientes={clientes} os={os} />;
+      case 'tecidos': return <CadastroTecidos />;
       case 'fichas': return <FichasTecnicas os={os} clientes={clientes} colaboradores={colaboradores} onNavegar={setPagina} />;
       case 'marketing': return <Marketing os={os} clientes={clientes} />;
       case 'feedback': return <FeedbackMod feedbacks={feedbacks} clientes={clientes} os={os} />;
