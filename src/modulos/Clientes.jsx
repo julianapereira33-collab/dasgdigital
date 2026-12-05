@@ -5,20 +5,56 @@ import { BriefingQuiz } from './Consultoria.jsx';
 import ArquivosCliente from './ArquivosCliente.jsx';
 import PedidosVenda from './PedidosVenda.jsx';
 import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Drawer, Campo, Aviso, fmtDate, erroDeSchema } from './ui.jsx';
+import { supabase } from '../lib/supabaseClient.js';
+import { normalizarInstagram, linkInstagram, usuarioInstagram, telefoneValido, mesmoTelefone } from '../lib/contato.js';
 import { criarCliente, criarOS, enviarQuizPorWhatsApp, ROTULO_ETAPA, SLUGS_ETAPA } from '../lib/api.js';
 import { linkDoQuiz } from './quizConsultoria.js';
 import { DossiesDaCliente, ColorimetriaDaCliente } from './FichaDossie.jsx';
 import ChecklistAtendimento from './ChecklistAtendimento.jsx';
 
 const OPCOES_ORIGEM = [['instagram', 'Instagram'], ['indicacao', 'Indicação'], ['loja_fisica', 'Loja física'], ['google', 'Google'], ['whatsapp', 'WhatsApp'], ['outro', 'Outro']].map(([value, label]) => ({ value, label }));
+const OPCOES_BIOTIPO = [['ampulheta', 'Ampulheta'], ['triangulo', 'Triângulo'], ['triangulo_invertido', 'Triângulo invertido'], ['retangulo', 'Retângulo'], ['oval', 'Oval']].map(([value, label]) => ({ value, label }));
+const OPCOES_COLORIMETRIA = [['primavera', 'Primavera'], ['verao', 'Verão'], ['outono', 'Outono'], ['inverno', 'Inverno']].map(([value, label]) => ({ value, label }));
+const OPCOES_ESTILO = [['classico', 'Clássico'], ['romantico', 'Romântico'], ['dramatico', 'Dramático'], ['esportivo', 'Esportivo'], ['criativo', 'Criativo'], ['natural', 'Natural']].map(([value, label]) => ({ value, label }));
+// Se o valor salvo não está na lista (veio do quiz, do WhatsApp, de outro sistema), ele continua aparecendo e não se perde ao editar.
+const comAtual = (opcoes, atual) => (!atual || opcoes.some(o => o.value === atual) ? opcoes : [...opcoes, { value: atual, label: atual }]);
+const rotuloDe = (opcoes, v) => opcoes.find(o => o.value === v)?.label || v;
+
+// Tabelas que guardam histórico da cliente e impedem excluir o cadastro (o banco não deixa apagar com vínculo).
+const VINCULOS_QUE_IMPEDEM = [['ordens_servico', 'ordens de serviço'], ['orcamentos', 'orçamentos'], ['agenda', 'compromissos na agenda'], ['tarefas', 'tarefas'], ['financeiro_receber', 'contas a receber'], ['pedidos_venda', 'vendas'], ['consultoria_quiz_envios', 'quizzes da consultoria'], ['os_arquivos', 'fotos e arquivos'], ['briefings', 'briefings'], ['feedback', 'feedbacks'], ['escola_matriculas', 'matrículas na Escola'], ['escola_pagamentos', 'pagamentos da Escola']];
+
+// Mostra o Instagram como link e botão para abrir o perfil (para pedir para seguir / se conectar).
+// O CRM não segue ninguém sozinho: o botão abre o perfil no Instagram, em outra aba.
+function InstagramLink({ valor }) {
+  const url = linkInstagram(valor);
+  if (!valor) return null;
+  if (!url) return <div style={{ fontSize: 12, color: '#b45309', margin: '-8px 0 12px' }}>Não reconheci um usuário do Instagram. Use @usuario ou cole o link do perfil.</div>;
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '-8px 0 14px', padding: '8px 10px', border: '1px solid #e5e7eb', borderRadius: 6, background: '#fafafa', fontSize: 13 }}>
+      <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: '#111', fontWeight: 600 }}>@{usuarioInstagram(valor)}</a>
+      <a href={url} target="_blank" rel="noopener noreferrer" style={{ marginLeft: 'auto', padding: '4px 12px', background: '#111', color: '#c4a45a', borderRadius: 6, fontWeight: 600, textDecoration: 'none', fontSize: 12 }}>Abrir perfil para seguir</a>
+    </div>
+  );
+}
+
+// Aviso (não bloqueia) quando outra cliente já tem o mesmo telefone, e-mail ou Instagram.
+function AvisoDuplicado({ clientes, atual }) {
+  if (!atual) return null;
+  const ig = usuarioInstagram(atual.instagram); const em = (atual.email || '').trim().toLowerCase();
+  const iguais = clientes.filter(c => c.id !== atual.id && (
+    mesmoTelefone(c.telefone, atual.telefone) || (em && (c.email || '').trim().toLowerCase() === em) || (ig && usuarioInstagram(c.instagram) === ig)));
+  if (!iguais.length) return null;
+  return <Aviso tipo="atencao">Atenção: {iguais.map(c => c.nome).join(', ')} já tem o mesmo telefone, e-mail ou Instagram. Pode ser cadastro repetido; se for, exclua o que sobrou.</Aviso>;
+}
+
 const ETAPAS_INICIAIS = SLUGS_ETAPA.slice(0, 8).map(s => ({ value: s, label: ROTULO_ETAPA[s] }));
-function SugestoesCadastro({ clientes, nome, telefone, email, onAbrir }) {
-  const n = (nome || '').trim().toLowerCase(); const d = (telefone || '').replace(/\D/g, ''); const e = (email || '').trim().toLowerCase();
-  if (n.length < 2 && d.length < 4 && e.length < 4) return null;
+function SugestoesCadastro({ clientes, nome, telefone, email, instagram, onAbrir }) {
+  const n = (nome || '').trim().toLowerCase(); const d = (telefone || '').replace(/\D/g, ''); const e = (email || '').trim().toLowerCase(); const ig = usuarioInstagram(instagram);
+  if (n.length < 2 && d.length < 4 && e.length < 4 && !ig) return null;
   const partes = n.split(/\s+/).filter(x => x.length >= 2);
   const lista = clientes.filter(c => {
     const cn = (c.nome || '').toLowerCase();
-    return (partes.length && partes.every(p => cn.includes(p))) || (d.length >= 4 && (c.telefone || '').replace(/\D/g, '').includes(d)) || (e.length >= 4 && (c.email || '').toLowerCase().includes(e));
+    return (partes.length && partes.every(p => cn.includes(p))) || (d.length >= 4 && (c.telefone || '').replace(/\D/g, '').includes(d)) || (e.length >= 4 && (c.email || '').toLowerCase().includes(e)) || (ig && usuarioInstagram(c.instagram) === ig);
   }).slice(0, 5);
   if (!lista.length) return <div style={{ fontSize: 12, color: '#16a34a', margin: '-6px 0 12px' }}>✓ Nenhum cadastro parecido — pode seguir com o novo.</div>;
   return (
@@ -32,7 +68,7 @@ function SugestoesCadastro({ clientes, nome, telefone, email, onAbrir }) {
     </div>
   );
 }
-const FORM_VAZIO = { nome: '', telefone: '', email: '', instagram: '', origem: '', obs: '' };
+const FORM_VAZIO = { nome: '', telefone: '', email: '', instagram: '', endereco: '', origem: '', obs: '' };
 const OS_VAZIA = { descricao: '', data_evento: '', servico: '', ocasiao: '', data_entrega_prevista: '', valor_total: '', etapaInicial: 'atendimento' };
 const PECAS = ['Vestido de festa', 'Vestido de madrinha', 'Vestido de noiva', 'Vestido de formatura', 'Conjunto / alfaiataria', 'Saia e blusa', 'Macacão', 'Outro'].map(v => ({ value: v, label: v }));
 
@@ -62,16 +98,55 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
   const [mostrarFormOS, setMostrarFormOS] = useState(false);
   const [osForm, setOsForm] = useState(OS_VAZIA);
 
-  const filtrados = clientes.filter(c => (c.nome || '').toLowerCase().includes(busca.toLowerCase()) || (c.telefone || '').includes(busca));
+  const [excluindo, setExcluindo] = useState(null); // null | { carregando } | { impedem: [...] } | { ok: true }
 
-  const abrirFicha = (c) => { setSel(c); setForm({ ...c }); setEditando(false); setAba('dados'); setErro(''); setAviso(''); setMostrarFormOS(false); };
-  const fecharFicha = () => { setSel(null); setErro(''); setAviso(''); };
+  const termo = busca.trim().toLowerCase(); const termoDig = termo.replace(/\D/g, '');
+  const filtrados = clientes.filter(c => !termo || (c.nome || '').toLowerCase().includes(termo) || (termoDig.length >= 3 && (c.telefone || '').replace(/\D/g, '').includes(termoDig))
+    || (c.email || '').toLowerCase().includes(termo) || (c.instagram || '').toLowerCase().includes(termo.replace(/^@/, '')));
+
+  const abrirFicha = (c) => { setSel(c); setForm({ ...c }); setEditando(false); setAba('dados'); setErro(''); setAviso(''); setMostrarFormOS(false); setExcluindo(null); };
+  const fecharFicha = () => { setSel(null); setErro(''); setAviso(''); setExcluindo(null); };
+
+  async function salvarFicha() {
+    setErro(''); setAviso('');
+    if (!(form.nome || '').trim()) { setErro('O nome não pode ficar em branco.'); return; }
+    if (!telefoneValido(form.telefone)) { setErro('Telefone incompleto: use DDD + número, ex.: (14) 99999-9999.'); return; }
+    const dados = { ...form, nome: form.nome.trim(), instagram: normalizarInstagram(form.instagram) || null };
+    setSalvando(true);
+    const e = await onSalvar(dados);
+    setSalvando(false);
+    if (e) { setErro(msgErro(e)); return; }
+    setSel(prev => ({ ...prev, ...dados })); setForm(dados); setEditando(false); setAviso('Alterações salvas.');
+  }
+
+  // Excluir: primeiro confere se há histórico ligado. Se houver, explica o que impede; se não, pede confirmação.
+  async function prepararExclusao() {
+    setErro(''); setAviso(''); setExcluindo({ carregando: true });
+    const contagens = await Promise.all(VINCULOS_QUE_IMPEDEM.map(async ([t, rotulo]) => {
+      const { count, error } = await supabase.from(t).select('*', { count: 'exact', head: true }).eq('cliente_id', sel.id);
+      return error ? 0 : (count || 0) && { rotulo, count };
+    }));
+    setExcluindo({ impedem: contagens.filter(Boolean) });
+  }
+  async function confirmarExclusao() {
+    setSalvando(true); setErro('');
+    // o lead de origem só aponta para a cliente: desfaz o vínculo para o banco deixar excluir
+    await supabase.from('leads').update({ cliente_id: null }).eq('cliente_id', sel.id);
+    const { error } = await supabase.from('clientes').delete().eq('id', sel.id);
+    setSalvando(false);
+    if (error) { setErro('Não consegui excluir: ' + msgErro(error)); return; }
+    const nome = sel.nome;
+    setSel(null); setExcluindo(null);
+    await onRecarregar();
+    setAviso(`Cadastro de ${nome} excluído.`);
+  }
 
   // destino: 'so' (só salvar) | 'atendimento' | 'os' | 'venda'
   async function salvarNovo(destino = 'so') {
     if (!novo.nome.trim()) { setErro('Informe o nome da cliente.'); return; }
+    if (!telefoneValido(novo.telefone)) { setErro('Telefone incompleto: use DDD + número, ex.: (14) 99999-9999.'); return; }
     setSalvando(true); setErro('');
-    const { data: cliente, error } = await criarCliente({ ...novo, nome: novo.nome.trim() });
+    const { data: cliente, error } = await criarCliente({ ...novo, nome: novo.nome.trim(), instagram: normalizarInstagram(novo.instagram) });
     if (error) { setSalvando(false); setErro(msgErro(error)); return; }
     let osCriada = null;
     if (destino === 'os') {
@@ -125,15 +200,16 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
         <BtnPrimary onClick={() => { setNovo(FORM_VAZIO); setNovaOS(OS_VAZIA); setErro(''); setNovoAberto(true); }}>Nova cliente</BtnPrimary>
       </div>
 
+      {!sel && aviso && <Aviso tipo="ok">{aviso}</Aviso>}
       <div style={{ marginBottom: 16 }}>
-        <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por nome ou telefone..." style={{ width: '100%', maxWidth: 400, padding: '10px 14px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14 }} />
+        <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por nome, telefone, e-mail ou Instagram..." style={{ width: '100%', maxWidth: 400, padding: '10px 14px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14 }} />
       </div>
 
       <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: '#111' }}>
-              {['Nome', 'Telefone', 'Biotipo', 'Colorimetria', 'OS ativas', 'Ações'].map(h => <th key={h} style={{ padding: '12px 16px', textAlign: 'left', color: '#c4a45a', fontWeight: 600, fontSize: 13 }}>{h}</th>)}
+              {['Nome', 'Telefone', 'Instagram', 'Biotipo', 'Colorimetria', 'OS ativas', 'Ações'].map(h => <th key={h} style={{ padding: '12px 16px', textAlign: 'left', color: '#c4a45a', fontWeight: 600, fontSize: 13 }}>{h}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -143,14 +219,15 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
                 <tr key={c.id} style={{ borderBottom: '1px solid #f3f4f6', background: i % 2 === 0 ? '#fff' : '#fafafa' }}>
                   <td style={{ padding: '12px 16px', fontWeight: 600 }}>{c.nome}</td>
                   <td style={{ padding: '12px 16px', fontSize: 14, color: '#6b7280' }}>{c.telefone || '—'}</td>
-                  <td style={{ padding: '12px 16px', fontSize: 14 }}>{c.biotipo || '—'}</td>
-                  <td style={{ padding: '12px 16px', fontSize: 14 }}>{c.colorimetria || '—'}</td>
+                  <td style={{ padding: '12px 16px', fontSize: 14 }}>{linkInstagram(c.instagram) ? <a href={linkInstagram(c.instagram)} target="_blank" rel="noopener noreferrer" style={{ color: '#111' }}>@{usuarioInstagram(c.instagram)}</a> : (c.instagram || '—')}</td>
+                  <td style={{ padding: '12px 16px', fontSize: 14 }}>{c.biotipo ? rotuloDe(OPCOES_BIOTIPO, c.biotipo) : '—'}</td>
+                  <td style={{ padding: '12px 16px', fontSize: 14 }}>{c.colorimetria ? rotuloDe(OPCOES_COLORIMETRIA, c.colorimetria) : '—'}</td>
                   <td style={{ padding: '12px 16px' }}>{ativas.length > 0 ? <Badge label={`${ativas.length} OS`} color="#c4a45a" /> : <span style={{ color: '#9ca3af', fontSize: 13 }}>—</span>}</td>
                   <td style={{ padding: '12px 16px' }}><button onClick={() => abrirFicha(c)} style={{ padding: '5px 14px', background: '#111', color: '#c4a45a', border: 'none', borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Ver ficha</button></td>
                 </tr>
               );
             })}
-            {filtrados.length === 0 && <tr><td colSpan={6} style={{ padding: 32, textAlign: 'center', color: '#9ca3af' }}>{clientes.length === 0 ? 'Nenhuma cliente cadastrada ainda. Use "Nova cliente" para começar.' : 'Nenhuma cliente encontrada.'}</td></tr>}
+            {filtrados.length === 0 && <tr><td colSpan={7} style={{ padding: 32, textAlign: 'center', color: '#9ca3af' }}>{clientes.length === 0 ? 'Nenhuma cliente cadastrada ainda. Use "Nova cliente" para começar.' : 'Nenhuma cliente encontrada.'}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -159,10 +236,11 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
       <Drawer open={novoAberto} onClose={() => setNovoAberto(false)} title="Nova cliente" width={520}>
         {erro && <Aviso tipo="erro">{erro}</Aviso>}
         <Campo label="Nome completo *" value={novo.nome} onChange={v => setNovo(p => ({ ...p, nome: v }))} />
-        <SugestoesCadastro clientes={clientes} nome={novo.nome} telefone={novo.telefone} email={novo.email} onAbrir={(c) => { setNovoAberto(false); abrirFicha(c); }} />
+        <SugestoesCadastro clientes={clientes} nome={novo.nome} telefone={novo.telefone} email={novo.email} instagram={novo.instagram} onAbrir={(c) => { setNovoAberto(false); abrirFicha(c); }} />
         <Campo label="Telefone (WhatsApp)" value={novo.telefone} onChange={v => setNovo(p => ({ ...p, telefone: v }))} placeholder="(14) 99999-9999" ajuda="Usado para confirmar agenda e enviar o quiz pelo WhatsApp." />
         <Campo label="E-mail" value={novo.email} onChange={v => setNovo(p => ({ ...p, email: v }))} type="email" />
-        <Campo label="Instagram" value={novo.instagram} onChange={v => setNovo(p => ({ ...p, instagram: v }))} placeholder="@usuario" />
+        <Campo label="Instagram" value={novo.instagram} onChange={v => setNovo(p => ({ ...p, instagram: v, origem: p.origem || (usuarioInstagram(v) ? 'instagram' : '') }))} placeholder="@usuario ou link do perfil" />
+        <InstagramLink valor={novo.instagram} />
         <Campo label="Como chegou até nós" value={novo.origem} onChange={v => setNovo(p => ({ ...p, origem: v }))} options={OPCOES_ORIGEM} />
         <Campo label="Observações" value={novo.obs} onChange={v => setNovo(p => ({ ...p, obs: v }))} type="textarea" />
 
@@ -198,33 +276,62 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
               <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 {editando ? (
                   <>
-                    <BtnSecondary small onClick={() => { setForm({ ...sel }); setEditando(false); }}>Cancelar</BtnSecondary>
-                    <BtnPrimary small onClick={async () => { setErro(''); const e = await onSalvar(form); if (e) { setErro(msgErro(e)); return; } setSel(prev => ({ ...prev, ...form })); setEditando(false); }}>Salvar</BtnPrimary>
+                    <BtnSecondary small onClick={() => { setForm({ ...sel }); setEditando(false); setErro(''); }}>Cancelar</BtnSecondary>
+                    <BtnPrimary small onClick={salvarFicha} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar'}</BtnPrimary>
                   </>
-                ) : <BtnSecondary small onClick={() => setEditando(true)}>Editar</BtnSecondary>}
+                ) : <BtnSecondary small onClick={() => { setForm({ ...sel }); setEditando(true); setAviso(''); setExcluindo(null); }}>Editar cadastro</BtnSecondary>}
               </div>
             )}
+            {editando && <AvisoDuplicado clientes={clientes} atual={form} />}
 
             {aba === 'dados' && (() => {
               const f = (k) => editando ? form[k] : sel[k];
               const set = (k) => (v) => setForm(p => ({ ...p, [k]: v }));
               const ro = !editando;
+              const secao = { fontSize: 11, fontWeight: 700, color: '#c4a45a', textTransform: 'uppercase', letterSpacing: 1, margin: '14px 0 8px' };
               return (
                 <div>
+                  <div style={secao}>Dados básicos</div>
                   <Campo label="Nome completo" value={f('nome')} onChange={set('nome')} readonly={ro} />
                   <Campo label="Apelido / Como chamar" value={f('apelido')} onChange={set('apelido')} readonly={ro} />
                   <Campo label="CPF / CNPJ" value={f('cpf')} onChange={set('cpf')} readonly={ro} />
                   <Campo label="Data de nascimento" value={ro ? fmtDate(sel.nascimento) : form.nascimento} onChange={set('nascimento')} readonly={ro} type="date" />
-                  <Campo label="Telefone (WhatsApp)" value={f('telefone')} onChange={set('telefone')} readonly={ro} />
-                  <Campo label="E-mail" value={f('email')} onChange={set('email')} readonly={ro} />
-                  <Campo label="Instagram" value={f('instagram')} onChange={set('instagram')} readonly={ro} />
-                  <Campo label="Como chegou até nós" value={f('origem')} onChange={set('origem')} readonly={ro} />
-                  <Campo label="Biotipo" value={f('biotipo')} onChange={set('biotipo')} readonly={ro} options={[['ampulheta', 'Ampulheta'], ['triangulo', 'Triângulo'], ['triangulo_invertido', 'Triângulo invertido'], ['retangulo', 'Retângulo'], ['oval', 'Oval']].map(([value, label]) => ({ value, label }))} />
-                  <Campo label="Colorimetria" value={f('colorimetria')} onChange={set('colorimetria')} readonly={ro} options={[['primavera', 'Primavera'], ['verao', 'Verão'], ['outono', 'Outono'], ['inverno', 'Inverno']].map(([value, label]) => ({ value, label }))} />
-                  <Campo label="Estilo predominante" value={f('estilo')} onChange={set('estilo')} readonly={ro} options={[['classico', 'Clássico'], ['romantico', 'Romântico'], ['dramatico', 'Dramático'], ['esportivo', 'Esportivo'], ['criativo', 'Criativo'], ['natural', 'Natural']].map(([value, label]) => ({ value, label }))} />
+                  <div style={secao}>Contato</div>
+                  <Campo label="Telefone (WhatsApp)" value={f('telefone')} onChange={set('telefone')} readonly={ro} placeholder="(14) 99999-9999" />
+                  <Campo label="E-mail" value={f('email')} onChange={set('email')} readonly={ro} type="email" />
+                  <Campo label="Instagram" value={f('instagram')} onChange={set('instagram')} readonly={ro} placeholder="@usuario ou link do perfil" />
+                  <InstagramLink valor={f('instagram')} />
+                  <Campo label="Endereço" value={f('endereco')} onChange={set('endereco')} readonly={ro} type="textarea" rows={2} placeholder="Rua, número, bairro, cidade, CEP" />
+                  <Campo label="Como chegou até nós" value={ro ? rotuloDe(OPCOES_ORIGEM, sel.origem) : form.origem} onChange={set('origem')} readonly={ro} options={comAtual(OPCOES_ORIGEM, form.origem)} />
+                  <div style={secao}>Perfil de estilo</div>
+                  <Campo label="Biotipo" value={ro ? rotuloDe(OPCOES_BIOTIPO, sel.biotipo) : form.biotipo} onChange={set('biotipo')} readonly={ro} options={comAtual(OPCOES_BIOTIPO, form.biotipo)} />
+                  <Campo label="Colorimetria" value={ro ? rotuloDe(OPCOES_COLORIMETRIA, sel.colorimetria) : form.colorimetria} onChange={set('colorimetria')} readonly={ro} options={comAtual(OPCOES_COLORIMETRIA, form.colorimetria)} />
+                  <Campo label="Estilo predominante" value={ro ? rotuloDe(OPCOES_ESTILO, sel.estilo) : form.estilo} onChange={set('estilo')} readonly={ro} options={comAtual(OPCOES_ESTILO, form.estilo)} />
                   <Campo label="Restrições de modelagem" value={f('restricoes_modelagem')} onChange={set('restricoes_modelagem')} readonly={ro} type="textarea" />
                   <Campo label="Preferências de tecidos" value={f('preferencias_tecidos')} onChange={set('preferencias_tecidos')} readonly={ro} type="textarea" />
                   <Campo label="Observações gerais" value={f('obs')} onChange={set('obs')} readonly={ro} type="textarea" />
+
+                  {!editando && (
+                    <div style={{ marginTop: 24, paddingTop: 14, borderTop: '1px solid #e5e7eb' }}>
+                      {!excluindo && <button type="button" onClick={prepararExclusao} style={{ background: 'none', border: '1px solid #fca5a5', color: '#b91c1c', borderRadius: 6, padding: '6px 14px', fontSize: 13, cursor: 'pointer', fontWeight: 600 }}>Excluir cadastro</button>}
+                      {excluindo?.carregando && <div style={{ fontSize: 13, color: '#6b7280' }}>Conferindo o histórico da cliente...</div>}
+                      {excluindo?.impedem?.length > 0 && (
+                        <Aviso tipo="atencao">
+                          Não dá para excluir: {sel.nome} tem {excluindo.impedem.map(i => `${i.count} ${i.rotulo}`).join(', ')}. Apague ou passe esses itens para outra cliente antes, ou só corrija os dados com "Editar cadastro".
+                          <div style={{ marginTop: 8 }}><BtnSecondary small onClick={() => setExcluindo(null)}>Fechar</BtnSecondary></div>
+                        </Aviso>
+                      )}
+                      {excluindo?.impedem?.length === 0 && (
+                        <Aviso tipo="erro">
+                          Excluir o cadastro de <b>{sel.nome}</b> de vez? Não tem como desfazer. Pagamentos da Cakto e resultados de Raio X / Minha Paleta continuam guardados, só sem o nome dela ligado.
+                          <div style={{ marginTop: 8, display: 'flex', gap: 8 }}>
+                            <button type="button" onClick={confirmarExclusao} disabled={salvando} style={{ background: '#b91c1c', color: '#fff', border: 'none', borderRadius: 6, padding: '6px 14px', fontSize: 13, cursor: 'pointer', fontWeight: 600 }}>{salvando ? 'Excluindo...' : 'Sim, excluir'}</button>
+                            <BtnSecondary small onClick={() => setExcluindo(null)}>Cancelar</BtnSecondary>
+                          </div>
+                        </Aviso>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })()}
