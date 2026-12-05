@@ -1,0 +1,17 @@
+body{margin:0;background:#f7f3ee;font-family:Georgia,'Times New Roman',serif;color:#3a2e24}
+header{background:#1a1208;text-align:center;padding:36px 16px;border-bottom:1px solid #c9a84c}
+.marca{margin:0;letter-spacing:8px;color:#c9a84c;font-size:15px}
+.sub{margin:8px 0 0;color:#f5ead8;font-style:italic;font-size:14px}
+main{max-width:720px;margin:0 auto;padding:28px 16px}
+h1{font-weight:normal;font-style:italic;color:#1a1208;font-size:26px;margin:0 0 6px}
+.intro{color:#7a6a5a;margin:0 0 24px;line-height:1.7}
+.card{background:#fff;border:1px solid #e8ddd0;padding:22px;margin:0 0 16px}
+.card h2{margin:0 0 6px;font-weight:normal;color:#1a1208;font-size:20px}
+.preco{color:#a07a2c;font-size:18px;margin:0 0 10px}
+.card p{line-height:1.7;margin:0 0 12px}
+.acoes a{display:inline-block;margin:6px 10px 0 0;padding:11px 18px;text-decoration:none;font-size:14px;letter-spacing:1px}
+.comprar{background:#1a1208;color:#f5ead8}
+.conhecer{border:1px solid #c9a84c;color:#7a5c1e}
+.info{text-align:center;color:#7a6a5a}
+footer{max-width:720px;margin:0 auto;padding:10px 16px 40px;font-size:12px;color:#a09070;text-align:center}
+footer a{color:#7a5c1e}

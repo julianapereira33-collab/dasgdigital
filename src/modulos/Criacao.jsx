@@ -6,7 +6,7 @@ import { QUIZ_SECOES, respostaLegivel } from './quizConsultoria.js';
 import { BriefingQuiz } from './Consultoria.jsx';
 import { TODAS_MEDIDAS } from './medidas.js';
 import Arquivos from './Arquivos.jsx';
-import MateriaisOS from './MateriaisOS.jsx';
+import PlanilhaMateriais from './PlanilhaMateriais.jsx';
 import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Campo, Aviso, erroDeSchema } from './ui.jsx';
 
 // Criação: briefing completo → dossiê → imagens do vestido → ficha técnica, tudo ligado à OS e à ficha da cliente.
@@ -216,7 +216,7 @@ export default function Criacao({ os, clientes, quizEnvios, onRecarregar, onNave
             </div>
           )}
 
-          {aba === 'materiais' && <MateriaisOS osId={osSel.id} />}
+          {aba === 'materiais' && <PlanilhaMateriais key={osSel.id} osId={osSel.id} />}
 
           {aba === 'ficha' && (
             <Card>
