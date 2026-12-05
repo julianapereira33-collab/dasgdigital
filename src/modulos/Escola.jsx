@@ -39,6 +39,7 @@ export default function Escola({ clientes = [], onRecarregar }) {
   const [turmaSel, setTurmaSel] = useState(null);
   const [matSel, setMatSel] = useState(null);
   const [nova, setNova] = useState(null);
+  const [novoCurso, setNovoCurso] = useState(null);
   const [filtro, setFiltro] = useState('');
   const [busca, setBusca] = useState('');
 
@@ -163,10 +164,18 @@ export default function Escola({ clientes = [], onRecarregar }) {
       {aba === 'cursos' && (
         <div>
           {taxa && <Card style={{ marginBottom: 14 }}><PrecoLinha p={taxa} titulo="Taxa de matrícula (isenta para quem já fez curso)" onSalvar={(patch) => exec(() => supabase.from('escola_precos').update(patch).eq('id', taxa.id), 'Preço salvo.')} /></Card>}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
+            <BtnSecondary small onClick={() => setNovoCurso({ nome: '', tipo: 'workshop', area: 'costura', descricao: '' })}>+ Oficina ou workshop (rascunho)</BtnSecondary>
+          </div>
           {d.cursos.map(c => (
-            <Card key={c.id} style={{ marginBottom: 14 }}>
+            <Card key={c.id} style={{ marginBottom: 14, opacity: c.ativo ? 1 : 0.85, borderStyle: c.status_aprovacao === 'rascunho' ? 'dashed' : 'solid' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                <div><b style={{ fontSize: 16 }}>{c.nome}</b> <Badge label={c.tipo === 'oficina' ? 'Oficina' : `${c.modulos} módulos · ${c.aulas_por_modulo} aulas cada`} color="#c4a45a" /></div>
+                <div><b style={{ fontSize: 16 }}>{c.nome}</b>{' '}
+                  <Badge label={c.tipo === 'curso' ? `${c.modulos} módulos · ${c.aulas_por_modulo} aulas cada` : c.tipo === 'workshop' ? 'Workshop' : 'Oficina'} color="#c4a45a" />{' '}
+                  <Badge label={c.area === 'imagem_pessoal' ? 'Imagem pessoal' : 'Costura'} color="#0284c7" />{' '}
+                  {c.status_aprovacao === 'rascunho' && <Badge label="Rascunho" color="#6b7280" />}
+                  {!c.ativo && <Badge label="Fora da venda" color="#9ca3af" />}
+                </div>
                 <span style={{ fontSize: 12, color: '#6b7280' }}>{c.observacoes || ''}</span>
               </div>
               <div style={{ fontSize: 13, color: '#6b7280', margin: '6px 0 10px' }}>{c.descricao}</div>
@@ -175,6 +184,14 @@ export default function Escola({ clientes = [], onRecarregar }) {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginTop: 8 }}>
                     {c.conteudo.map(mo => <div key={mo.modulo} style={{ fontSize: 13 }}><b>Módulo {mo.modulo} — {mo.titulo}</b><ol style={{ margin: '4px 0', paddingLeft: 18 }}>{mo.aulas.map(a => <li key={a}>{a}</li>)}</ol></div>)}
                   </div></details>)}
+              {c.tipo !== 'curso' && !d.precos.some(p => p.curso_id === c.id) && (
+                <div style={{ fontSize: 13, color: '#6b7280', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>Sem preço definido.
+                  <BtnSecondary small onClick={() => { const v = prompt('Valor da inscrição (R$):'); if (v && !isNaN(Number(v.replace(',', '.')))) exec(() => supabase.from('escola_precos').insert({ curso_id: c.id, modalidade: 'avulso', descricao: 'Inscrição avulsa', valor: Number(v.replace(',', '.')), cakto_nome: 'Escola DAS G — ' + (c.tipo === 'workshop' ? 'Workshop ' : 'Oficina ') + c.nome }), 'Preço criado (não aprovado).'); }}>Definir preço</BtnSecondary>
+                </div>)}
+              <div style={{ display: 'flex', gap: 8, margin: '8px 0' }}>
+                <BtnSecondary small onClick={() => { const nome = prompt('Nome / tema:', c.nome); if (nome) exec(() => supabase.from('escola_cursos').update({ nome }).eq('id', c.id), 'Nome salvo.'); }}>Renomear</BtnSecondary>
+                <BtnSecondary small onClick={() => exec(() => supabase.from('escola_cursos').update({ ativo: !c.ativo, status_aprovacao: !c.ativo && c.status_aprovacao === 'rascunho' ? 'proposta' : c.status_aprovacao }).eq('id', c.id), c.ativo ? 'Retirado da venda.' : 'Liberado para a Júlia oferecer.')}>{c.ativo ? 'Tirar da venda' : 'Colocar à venda'}</BtnSecondary>
+              </div>
               {d.precos.filter(p => p.curso_id === c.id).sort((a, b) => a.valor - b.valor).map(p => (
                 <PrecoLinha key={p.id} p={p} titulo={MODALIDADE[p.modalidade] + (p.parcelas > 1 ? ` (${p.parcelas}x de ${brl(p.valor / p.parcelas)})` : '')}
                   onSalvar={(patch) => exec(() => supabase.from('escola_precos').update(patch).eq('id', p.id), 'Preço salvo.')} />))}
@@ -229,6 +246,21 @@ export default function Escola({ clientes = [], onRecarregar }) {
               if (await exec(() => supabase.from('escola_matriculas').update(patch).eq('id', matSel.id), 'Matrícula salva.')) setMatSel(null);
             }}>Salvar</BtnPrimary>
             {['matriculada', 'cursando'].includes(matSel.status) && !matSel.boas_vindas_enviada_em && <div style={{ fontSize: 12, color: '#6b7280', marginTop: 10 }}>Ao marcar como matriculada, a Júlia envia as boas-vindas automaticamente (quando o fluxo da Escola estiver ligado).</div>}
+          </div>)}
+      </Drawer>
+
+      <Drawer open={!!novoCurso} onClose={() => setNovoCurso(null)} title="Nova oficina ou workshop" width={460}>
+        {novoCurso && (
+          <div>
+            <Campo label="Nome / tema" value={novoCurso.nome} onChange={v => setNovoCurso({ ...novoCurso, nome: v })} placeholder="Ex.: Workshop de imagem pessoal — tema a definir" />
+            <Campo label="Tipo" value={novoCurso.tipo} onChange={v => setNovoCurso({ ...novoCurso, tipo: v })} options={[{ value: 'workshop', label: 'Workshop' }, { value: 'oficina', label: 'Oficina' }]} />
+            <Campo label="Área" value={novoCurso.area} onChange={v => setNovoCurso({ ...novoCurso, area: v })} options={[{ value: 'costura', label: 'Costura' }, { value: 'imagem_pessoal', label: 'Imagem pessoal' }]} />
+            <Campo label="Descrição" type="textarea" value={novoCurso.descricao} onChange={v => setNovoCurso({ ...novoCurso, descricao: v })} />
+            <Aviso tipo="info">Fica como rascunho, fora da venda e sem preço. A Júlia só oferece depois que você colocar à venda.</Aviso>
+            <BtnPrimary disabled={ocupado || !novoCurso.nome.trim() || !novoCurso.area || !novoCurso.tipo} onClick={async () => {
+              const slug = (novoCurso.tipo + '-' + novoCurso.nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) + '-' + Date.now().toString(36).slice(-4);
+              if (await exec(() => supabase.from('escola_cursos').insert({ slug, nome: novoCurso.nome.trim(), tipo: novoCurso.tipo, area: novoCurso.area, descricao: novoCurso.descricao || null, modulos: 1, aulas_por_modulo: 1, ativo: false, status_aprovacao: 'rascunho', ordem: 30 }), 'Rascunho criado.')) setNovoCurso(null);
+            }}>Criar rascunho</BtnPrimary>
           </div>)}
       </Drawer>
 
