@@ -18,6 +18,7 @@ import CriacaoOS from './modulos/Criacao.jsx';
 import Mural from './modulos/Mural.jsx';
 import MenuTopo from './modulos/MenuTopo.jsx';
 import Hoje from './modulos/Hoje.jsx';
+import { Vouchers, Parceiras, VendasAfiliadas } from './modulos/Parcerias.jsx';
 import Financeiro from './modulos/Financeiro.jsx';
 import FichasTecnicas from './modulos/FichasTecnicas.jsx';
 import CentralCompras from './modulos/CentralCompras.jsx';
@@ -1233,6 +1234,9 @@ export default function DasGCRM() {
     { id: 'criacao', label: 'Criação' },
     { id: 'orcamentos', label: 'Orçamentos' },
     { id: 'pedidosvenda', label: 'Pedidos' },
+    { id: 'vouchers', label: 'Vouchers' },
+    { id: 'parceiras', label: 'Parceiras' },
+    { id: 'afiliadas', label: 'Vendas por afiliada' },
     { id: 'processos', label: 'Processos (OS abertas)' },
     { id: 'os', label: 'Ordens de serviço' },
     { id: 'provas', label: 'Provas e entrega' },
@@ -1253,7 +1257,7 @@ export default function DasGCRM() {
     { titulo: 'Hoje', ids: ['hoje', 'agenda', 'notas'] },
     { titulo: 'Conversas', ids: ['central'] },
     { titulo: 'Clientes', ids: ['clientes'] },
-    { titulo: 'Vendas', ids: ['orcamentos', 'pedidosvenda', 'infoprodutos'] },
+    { titulo: 'Vendas', ids: ['orcamentos', 'pedidosvenda', 'infoprodutos', 'vouchers', 'parceiras', 'afiliadas'] },
     { titulo: 'Ateliê', ids: ['os', 'atendimento', 'consultoria', 'criacao', 'fichas', 'provas', 'compras'] },
     { titulo: 'Financeiro', ids: ['financeiro', 'relatorios', 'dashboard'] },
     { titulo: 'Cadastros', canto: true, ids: ['produtos', 'tecidos', 'servicos'] },
@@ -1266,6 +1270,9 @@ export default function DasGCRM() {
         servicos={MOCK_SERVICOS} respostas={respostas} conhecimento={conhecimento} canais={canais} promptPrincipal={promptPrincipal}
         bancoPendente={bancoPendente} onRecarregar={recarregar} onNavegar={setPagina} />;
       case 'hoje': return <Hoje conversas={conversas} agenda={agenda} tarefas={tarefas} os={os} clientes={clientes} quizEnvios={quizEnvios} onNavegar={setPagina} onAbrirOS={abrirOS} />;
+      case 'vouchers': return <Vouchers />;
+      case 'parceiras': return <Parceiras />;
+      case 'afiliadas': return <VendasAfiliadas />;
       case 'produtos': return <CadastroProduto produtos={produtos} produtoFotos={produtoFotos} produtoVariantes={produtoVariantes}
         onAprovar={aprovarProduto} onRefazerFotos={refazerFotosProduto} onSalvarProduto={salvarProduto}
         onSalvarVariante={salvarVariante} onRemoverVariante={removerVariante} onEscolherMosaico={escolherMosaico} />;
