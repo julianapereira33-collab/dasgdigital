@@ -45,7 +45,7 @@ export default function Cadastros({ departamentos, colaboradores, onRecarregar }
   const depOpts = departamentos.filter(d => d.ativo !== false);
   return (
     <div>
-      <div style={{ marginBottom: 20 }}><h1 style={{ fontSize: 24, fontWeight: 700 }}>Cadastros</h1><p style={{ color: '#6b7280', marginTop: 4 }}>Departamentos e colaboradores usados nas tarefas, na agenda e nas etapas da OS</p></div>
+      <div style={{ marginBottom: 20 }}><h1 style={{ fontSize: 24, fontWeight: 700 }}>Colaboradores e departamentos</h1><p style={{ color: '#6b7280', marginTop: 4 }}>Departamentos e colaboradores usados nas tarefas, na agenda e nas etapas da OS</p></div>
       {erro && <Aviso tipo="erro">{erro}</Aviso>}{aviso && <Aviso tipo="ok">{aviso}</Aviso>}
       <TabBar active={aba} onChange={setAba} tabs={[{ id: 'colaboradores', label: 'Colaboradores', count: colaboradores.filter(c => c.ativo !== false).length }, { id: 'departamentos', label: 'Departamentos', count: depOpts.length }]} />
 

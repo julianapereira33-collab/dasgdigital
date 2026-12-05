@@ -40,7 +40,7 @@ const BANCOS = [
   { tabela: 'infoproduto_clientes', nome: 'Infoprodutos (clientes)', data: 'created_at', tela: 'infoprodutos' },
   { tabela: 'provas', nome: 'Provas', data: 'created_at', tela: 'provas' },
   { tabela: 'financeiro_receber', nome: 'Contas a receber', data: 'created_at', tela: 'financeiro', privado: true },
-  { tabela: 'tarefas', nome: 'Tarefas', data: 'created_at', tela: 'tarefas' },
+  { tabela: 'tarefas', nome: 'Tarefas', data: 'created_at', tela: 'notas' },
   { tabela: 'conversas_whatsapp', nome: 'Conversas WhatsApp', data: 'created_at', tela: 'central' },
   { tabela: 'produtos', nome: 'Produtos', data: 'criado_em', tela: 'produtos' },
 ];
@@ -290,16 +290,16 @@ export default function Painel({ os = [], clientes = [], leads = [], agenda = []
           const x = d.bancos[b.tabela] || {};
           const trancado = b.privado && !financeiro;
           return (
-            <Card key={b.tabela} onClick={() => onNavegar(trancado ? 'tarefas' : b.tela)} style={{ padding: 12, cursor: 'pointer', borderLeft: `4px solid ${x.erro ? '#dc2626' : '#c4a45a'}` }}>
+            <Card key={b.tabela} onClick={() => onNavegar(trancado ? 'notas' : b.tela)} style={{ padding: 12, cursor: 'pointer', borderLeft: `4px solid ${x.erro ? '#dc2626' : '#c4a45a'}` }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#4b5563' }}>{b.nome}</div>
               <div style={{ fontSize: 22, fontWeight: 800 }}>{trancado ? '🔒' : x.erro ? '—' : x.total ?? '…'}</div>
-              <div style={{ fontSize: 11, color: x.erro ? '#b91c1c' : '#9ca3af' }}>{trancado ? 'libere em Central de Tarefas › Financeira' : x.erro ? 'não carregou' : x.ultimo ? 'último: ' + fmtDateTime(x.ultimo) : x.total === 0 ? 'vazio' : ''}</div>
+              <div style={{ fontSize: 11, color: x.erro ? '#b91c1c' : '#9ca3af' }}>{trancado ? 'libere em Notas e Tarefas › Abrir Financeira' : x.erro ? 'não carregou' : x.ultimo ? 'último: ' + fmtDateTime(x.ultimo) : x.total === 0 ? 'vazio' : ''}</div>
             </Card>
           );
         })}
       </div>
 
-      <TarefasPorAgenda tarefas={tarefas} onAbrir={() => onNavegar('tarefas')} />
+      <TarefasPorAgenda tarefas={tarefas} onAbrir={() => onNavegar('notas')} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import RoletaConfig from './RoletaConfig.jsx';
 
 // Roleta de atalhos no canto inferior direito. Só abre ao passar o mouse (ou tocar) no ícone.
 // A rolagem do mouse (ou as setas) gira a roleta; a engrenagem personaliza os atalhos de cada login.
-const NOMES = { central: 'WhatsApp', atendimento: 'Atendimento', agenda: 'Agenda', notas: 'Notas', clientes: 'Cadastro', os: 'Ordem de Serviço', ia: 'Dúvidas (IA)' };
+const NOMES = { central: 'WhatsApp', produtos: 'Produtos', atendimento: 'Atendimento', agenda: 'Agenda', notas: 'Notas', clientes: 'Cadastro', os: 'Ordem de Serviço', ia: 'Dúvidas (IA)' };
 const PADRAO = ['central', 'agenda', 'notas', 'clientes', 'os', 'orcamentos', 'ia', 'atendimento', 'consultoria', 'provas', 'pedidosvenda', 'compras'];
 const VISIVEIS = 7;
 // Cartela de beges (como na colorimetria): uma fatia por atalho, do mais claro ao mais escuro.

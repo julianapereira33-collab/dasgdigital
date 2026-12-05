@@ -74,7 +74,7 @@ export default function OrdemServico({ os, clientes, colaboradores = [], osFocoI
   const mudar = (id, patch) => { setTarefas(ts => ts.map(t => t.id === id ? { ...t, ...patch } : t)); setSujos(s => new Set(s).add(id)); };
   const marcar = (t, status) => mudar(t.id, { status, concluida_em: status === 'concluida' ? new Date().toISOString() : null });
 
-  // grava as linhas alteradas e mantém a Central de Tarefas / Agenda em sincronia
+  // grava as linhas alteradas e mantém a tela Notas e Tarefas / Agenda em sincronia
   async function salvarTudo() {
     setSalvando(true); setErro(''); setAviso('');
     try {
@@ -102,7 +102,7 @@ export default function OrdemServico({ os, clientes, colaboradores = [], osFocoI
         }
       }
       // fase inteira concluída → a OS avança para a etapa seguinte do Fluxo
-      let msg = `${sujos.size} alteração(ões) salva(s). Tarefas com departamento já aparecem na Central de Tarefas e na Agenda.`;
+      let msg = `${sujos.size} alteração(ões) salva(s). Tarefas com departamento já aparecem na tela Notas e Tarefas e na Agenda.`;
       const concluidas = FASES_OS.map(([f]) => f).filter(f => { const ts = tarefas.filter(x => x.fase === f); return ts.length && ts.every(x => x.status === 'concluida') && alteradas.some(x => x.fase === f); });
       if (concluidas.length) {
         const atual = SLUGS_ETAPA.indexOf(osSel.status);
