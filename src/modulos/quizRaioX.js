@@ -51,7 +51,7 @@ export const QUIZ_RAIOX = [
       { id: 'peso', tipo: 'numero', label: 'Peso (kg) — opcional', ficha: true },
       { id: 'ajuste_pronta', tipo: 'longo', label: 'Onde você costuma precisar ajustar a roupa pronta?' },
     ] },
-  { id: 'rx_fotos', titulo: 'Suas fotos e vídeo', intro: 'É com as fotos que fazemos a leitura do seu biotipo e das suas proporções, e comparamos com o que você respondeu. Só a equipe vê, com acesso restrito, e nada é usado em divulgação.',
+  { id: 'rx_fotos', titulo: 'Suas fotos e vídeo', intro: 'É com as fotos que fazemos a leitura do seu biotipo e das suas proporções, e comparamos com o que você respondeu. As imagens são usadas só nessa avaliação e apagadas logo depois que o seu dossiê é gerado: guardamos apenas o texto do dossiê.',
     perguntas: [
       { id: 'foto_frente', tipo: 'anexo', label: 'Corpo inteiro, de frente, em pé, com roupa justa ou de academia, em luz natural.' },
       { id: 'foto_lado', tipo: 'anexo', label: 'Corpo inteiro, de lado.' },
@@ -77,6 +77,6 @@ export const QUIZ_RAIOX = [
       { id: 'investimento', tipo: 'escolha', label: 'Quanto você costuma investir em uma peça especial?', opcoes: [['ate_500', 'Até R$ 500'], ['500_1500', 'De R$ 500 a R$ 1.500'], ['1500_3000', 'De R$ 1.500 a R$ 3.000'], ['acima_3000', 'Acima de R$ 3.000'], ['', 'Prefiro conversar sobre isso']] },
       { id: 'observacoes', tipo: 'longo', label: 'Quer me contar mais alguma coisa?' },
       { id: 'consentimento_lgpd', tipo: 'escolha', label: 'Autorizo a DAS G a usar minhas respostas e fotos exclusivamente para produzir o meu dossiê, sem divulgação.', opcoes: [['sim', 'Sim, autorizo'], ['', 'Não autorizo']] },
-      { id: 'consentimento_ia', tipo: 'escolha', label: 'Autorizo que minhas fotos, quadros do vídeo e prints do Instagram sejam analisados com apoio de inteligência artificial para a leitura de biotipo, estilo e estilo de vida, revisada pela Ju.', ajuda: 'Finalidade única: o seu dossiê. As imagens ficam guardadas com acesso restrito e são apagadas até 90 dias depois da entrega. Você pode pedir acesso, correção ou exclusão a qualquer momento em crm.dasgcouture.com.br/exclusao-de-dados.html.', opcoes: [['sim', 'Sim, autorizo'], ['nao', 'Não. Façam o dossiê só com as minhas respostas']] },
+      { id: 'consentimento_ia', tipo: 'escolha', soRaioX: true, label: 'Autorizo que minhas fotos, quadros do vídeo e prints do Instagram sejam analisados com apoio de inteligência artificial para a leitura de biotipo, estilo e estilo de vida, revisada pela Ju.', ajuda: 'Finalidade única: avaliar você para o seu dossiê. As imagens não ficam guardadas: são apagadas logo depois da avaliação (no máximo em 24 horas) e só o texto do dossiê fica salvo. Você pode pedir acesso, correção ou exclusão dos seus dados a qualquer momento em crm.dasgcouture.com.br/exclusao-de-dados.html.', opcoes: [['sim', 'Sim, autorizo'], ['nao', 'Não. Façam o dossiê só com as minhas respostas']] },
     ] },
 ];
