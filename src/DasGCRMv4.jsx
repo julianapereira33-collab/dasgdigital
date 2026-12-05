@@ -17,7 +17,6 @@ import Mural from './modulos/Mural.jsx';
 import MenuTopo from './modulos/MenuTopo.jsx';
 import Roleta from './modulos/Roleta.jsx';
 import Financeiro from './modulos/Financeiro.jsx';
-import Tecidos from './modulos/Tecidos.jsx';
 import FichasTecnicas from './modulos/FichasTecnicas.jsx';
 import CentralCompras from './modulos/CentralCompras.jsx';
 import Relatorios from './modulos/Relatorios.jsx';
@@ -1234,7 +1233,6 @@ export default function DasGCRM() {
     { id: 'financeiro', label: 'Financeiro' },
     { id: 'compras', label: 'Central de Compras' },
     { id: 'fichas', label: 'Fichas Técnicas' },
-    { id: 'tecidos', label: 'Catálogo de Tecidos' },
     { id: 'marketing', label: 'Central de Marketing' },
     { id: 'feedback', label: 'Feedback' },
     { id: 'relatorios', label: 'Relatórios' },
@@ -1249,7 +1247,7 @@ export default function DasGCRM() {
     { titulo: '4 · Orçamento e Venda', ids: ['orcamentos', 'pedidosvenda'] },
     { titulo: '5 · Ordem de Serviço', ids: ['os', 'fichas', 'provas', 'compras'] },
     { titulo: 'Gestão', ids: ['processos', 'financeiro', 'marketing', 'feedback', 'relatorios'] },
-    { titulo: 'Catálogo', ids: ['produtos', 'tecidos'] },
+    { titulo: 'Catálogo', ids: ['produtos'] },
   ].map(g => ({ ...g, itens: g.ids.map(id => nav.find(n => n.id === id)).filter(Boolean) }));
 
   const renderPagina = () => {
@@ -1279,7 +1277,6 @@ export default function DasGCRM() {
       case 'financeiro': return <Financeiro clientes={clientes} os={os} />;
       case 'compras': return <CentralCompras clientes={clientes} os={os} />;
       case 'fichas': return <FichasTecnicas os={os} clientes={clientes} colaboradores={colaboradores} onNavegar={setPagina} />;
-      case 'tecidos': return <Tecidos />;
       case 'marketing': return <Marketing os={os} clientes={clientes} />;
       case 'feedback': return <FeedbackMod feedbacks={feedbacks} clientes={clientes} os={os} />;
       case 'relatorios': return <Relatorios os={os} clientes={clientes} />;
