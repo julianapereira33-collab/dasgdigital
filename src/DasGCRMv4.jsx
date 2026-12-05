@@ -22,6 +22,7 @@ import Financeiro from './modulos/Financeiro.jsx';
 import FichasTecnicas from './modulos/FichasTecnicas.jsx';
 import CentralCompras from './modulos/CentralCompras.jsx';
 import Relatorios from './modulos/Relatorios.jsx';
+import CadastroTecidos from './modulos/CadastroTecidos.jsx';
 import React, { useState, useRef, useEffect } from 'react';
 import { supabase } from './lib/supabaseClient.js';
 import CadastroProduto from './modulos/CadastroProduto.jsx';
@@ -1238,6 +1239,7 @@ export default function DasGCRM() {
     { id: 'financeiro', label: 'Financeiro' },
     { id: 'compras', label: 'Compras' },
     { id: 'fichas', label: 'Fichas técnicas' },
+    { id: 'tecidos', label: 'Tecidos' },
     { id: 'marketing', label: 'Central de Marketing' },
     { id: 'feedback', label: 'Feedback' },
     { id: 'relatorios', label: 'Resultados' },
@@ -1287,6 +1289,7 @@ export default function DasGCRM() {
       case 'provas': return <ProvasOS os={os} clientes={clientes} onRecarregar={recarregar} />;
       case 'financeiro': return <Financeiro clientes={clientes} os={os} />;
       case 'compras': return <CentralCompras clientes={clientes} os={os} />;
+      case 'tecidos': return <CadastroTecidos />;
       case 'fichas': return <FichasTecnicas os={os} clientes={clientes} colaboradores={colaboradores} onNavegar={setPagina} />;
       case 'marketing': return <Marketing os={os} clientes={clientes} />;
       case 'feedback': return <FeedbackMod feedbacks={feedbacks} clientes={clientes} os={os} />;
