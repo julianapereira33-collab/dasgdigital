@@ -8,7 +8,7 @@ import { abrirChamadaWhatsApp } from '../lib/whatsapp.js';
 import EnviarImagens from './EnviarImagens.jsx';
 import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Campo, Aviso, fmtDate, fmtDateTime, erroDeSchema } from './ui.jsx';
 import Arquivos from './Arquivos.jsx';
-import MateriaisOS from './MateriaisOS.jsx';
+import PlanilhaMateriais from './PlanilhaMateriais.jsx';
 import LinksServicos from './LinksServicos.jsx';
 import DadosComplementares from './DadosComplementares.jsx';
 import Upsell, { ofertasDaOS } from './Upsell.jsx';
@@ -223,7 +223,7 @@ export default function Consultoria({ clientes, os, quizEnvios, onRecarregar, on
             <EnviarImagens key={osSel.id} osId={osSel.id} cliente={cli} />
             <TabBar active={sub} onChange={setSub} tabs={[{ id: 'anotacoes', label: 'Anotações ao vivo' }, { id: 'fotos', label: 'Fotos e croqui' }, { id: 'materiais', label: 'Materiais e compras' }, { id: 'briefing', label: 'Briefing completo' }]} />
             {sub === 'fotos' && <Arquivos osId={osSel.id} clienteId={osSel.cliente_id} categorias={['foto_cliente', 'croqui', 'referencia', 'tecido']} titulo="Fotos da cliente, croqui e referências" ajuda="Suba a foto da cliente, o croqui desenhado na consultoria e as referências. Tudo fica ligado a esta OS e à ficha da cliente." />}
-            {sub === 'materiais' && <MateriaisOS osId={osSel.id} />}
+            {sub === 'materiais' && <PlanilhaMateriais key={osSel.id} osId={osSel.id} />}
             {sub === 'briefing' && (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, alignItems: 'start' }}>
                 <Card>
