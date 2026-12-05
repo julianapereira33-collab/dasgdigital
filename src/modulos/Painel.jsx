@@ -168,8 +168,8 @@ export default function Painel({ os = [], clientes = [], leads = [], agenda = []
           ['Serviços em andamento', abertas.length, '#c4a45a'],
           ['Com alerta urgente', abertas.filter(l => l.alertas.some(a => a.nivel === 'alto')).length, '#dc2626'],
           ['Entregas e provas (14 dias)', entregas.length, '#db2777'],
-          ['Recebido no mês', financeiro ? brl(recebidoMes) : '🔒', '#16a34a'],
-          ['A receber', financeiro ? brl(aReceber) : '🔒', '#f59e0b'],
+          ['Recebido no mês', financeiro ? brl(recebidoMes) : 'bloqueado', '#16a34a'],
+          ['A receber', financeiro ? brl(aReceber) : 'bloqueado', '#f59e0b'],
         ].map(([rot, v, cor]) => (
           <Card key={rot} style={{ borderTop: `4px solid ${cor}`, padding: 14 }}>
             <div style={{ fontSize: 22, fontWeight: 800, color: cor }}>{v}</div>
@@ -292,7 +292,7 @@ export default function Painel({ os = [], clientes = [], leads = [], agenda = []
           return (
             <Card key={b.tabela} onClick={() => onNavegar(trancado ? 'notas' : b.tela)} style={{ padding: 12, cursor: 'pointer', borderLeft: `4px solid ${x.erro ? '#dc2626' : '#c4a45a'}` }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#4b5563' }}>{b.nome}</div>
-              <div style={{ fontSize: 22, fontWeight: 800 }}>{trancado ? '🔒' : x.erro ? '—' : x.total ?? '…'}</div>
+              <div style={{ fontSize: 22, fontWeight: 800 }}>{trancado ? 'bloqueado' : x.erro ? '—' : x.total ?? '…'}</div>
               <div style={{ fontSize: 11, color: x.erro ? '#b91c1c' : '#9ca3af' }}>{trancado ? 'libere em Notas e Tarefas › Abrir Financeira' : x.erro ? 'não carregou' : x.ultimo ? 'último: ' + fmtDateTime(x.ultimo) : x.total === 0 ? 'vazio' : ''}</div>
             </Card>
           );

@@ -142,7 +142,7 @@ export default function FluxoPainel({ os, clientes, provas = [], agenda = [], qu
 
             {tarefasOS.filter(t => t.status !== 'concluida').length > 0 && <div style={{ marginTop: 10, fontSize: 12, color: '#374151' }}><b>Tarefas ligadas a esta OS:</b> {tarefasOS.filter(t => t.status !== 'concluida').map(t => <span key={t.id} style={{ display: 'inline-block', background: '#f3f4f6', borderRadius: 10, padding: '2px 8px', margin: '2px 4px 2px 0' }}>{t.titulo}{t.prazo ? ' · ' + fmtDate(t.prazo) : ''}</span>)}</div>}
             {alertas.length > 0 && <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {alertas.map((a, i) => <div key={i} style={{ fontSize: 13, color: a.nivel === 'alto' ? '#b91c1c' : '#b45309', fontWeight: 600 }}>{a.nivel === 'alto' ? '🔴' : '🟠'} {a.texto}</div>)}
+              {alertas.map((a, i) => <div key={i} style={{ fontSize: 13, color: a.nivel === 'alto' ? '#b91c1c' : '#b45309', fontWeight: 600 }}>{a.nivel === 'alto' ? 'Urgente: ' : ''}{a.texto}</div>)}
             </div>}
           </Card>
         );

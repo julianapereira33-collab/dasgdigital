@@ -189,7 +189,7 @@ function FinanceiroAberto({ clientes, os, onTravar }) {
         <h1 style={{ fontSize: 24, fontWeight: 700 }}>Financeiro</h1>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <input type="month" value={mes} onChange={e => setMes(e.target.value || hojeISO().slice(0, 7))} style={{ padding: '6px 10px', border: '1px solid #d1d5db', borderRadius: 6 }} />
-          <BtnSecondary small onClick={onTravar}>🔒 Travar</BtnSecondary>
+          <BtnSecondary small onClick={onTravar}>Travar</BtnSecondary>
         </div>
       </div>
       {erro && <Aviso tipo="erro">{erro} <button onClick={() => setErro('')} style={{ marginLeft: 8, border: 'none', background: 'none', cursor: 'pointer' }}>×</button></Aviso>}

@@ -35,7 +35,7 @@ export function TarefasPorAgenda({ tarefas, onAbrir }) {
           const atr = pend.filter(atrasada).length;
           return (
             <Card key={k} onClick={onAbrir} style={{ borderTop: `3px solid ${a.cor}`, padding: 14, cursor: onAbrir ? 'pointer' : 'default' }}>
-              <div style={{ fontWeight: 700, fontSize: 13, color: a.cor }}>Tarefas {a.label}{trancada ? ' 🔒' : ''}</div>
+              <div style={{ fontWeight: 700, fontSize: 13, color: a.cor }}>Tarefas {a.label}{trancada ? ' (bloqueada)' : ''}</div>
               {trancada ? <div style={{ fontSize: 12, color: '#9ca3af', marginTop: 8 }}>Abra com a senha</div> : (
                 <>
                   <div style={{ fontSize: 26, fontWeight: 800 }}>{pend.length}{atr > 0 && <span style={{ fontSize: 12, color: '#ef4444', marginLeft: 8 }}>{atr} atrasada{atr > 1 ? 's' : ''}</span>}</div>

@@ -360,7 +360,7 @@ export default function CadastroProduto({
               <BtnSecondary onClick={baixarFotosSelecionadas} disabled={baixandoFotos} small>
                 {baixandoFotos ? 'Baixando...' : `⬇ Baixar (${fotosSelecionadas.size})`}
               </BtnSecondary>
-              <BtnSecondary onClick={copiarLinksSelecionados} small>🔗 Copiar link(s)</BtnSecondary>
+              <BtnSecondary onClick={copiarLinksSelecionados} small>Copiar link(s)</BtnSecondary>
               <BtnSecondary onClick={() => setFotosSelecionadas(new Set())} small>Limpar</BtnSecondary>
             </div>
           )}
@@ -374,7 +374,7 @@ export default function CadastroProduto({
           <div style={{ marginBottom: 20, padding: 12, background: '#f9fafb', borderRadius: 8 }}>
             <Campo label="Pedir pra refazer fotos (obs opcional)" value={obsRefazer} onChange={setObsRefazer} type="textarea" />
             <BtnSecondary onClick={refazer} disabled={enviandoRefazer} small>
-              {enviandoRefazer ? 'Enviando...' : '🔄 Refazer fotos'}
+              {enviandoRefazer ? 'Enviando...' : 'Refazer fotos'}
             </BtnSecondary>
           </div>
 
@@ -392,7 +392,7 @@ export default function CadastroProduto({
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, marginTop: -8 }}>
             <input type="checkbox" checked={!!form.ncm_confirmado} onChange={e => setForm({ ...form, ncm_confirmado: e.target.checked })} />
             <span style={{ fontSize: 12, color: form.ncm_confirmado ? '#22c55e' : '#ef4444' }}>
-              {form.ncm_confirmado ? '🟢 NCM confirmado' : '🔴 NCM sugerido pela IA, ainda não confirmado'}
+              {form.ncm_confirmado ? 'NCM confirmado' : 'NCM sugerido pela IA, ainda não confirmado'}
             </span>
           </div>
           {form.ncm_fonte_url && (

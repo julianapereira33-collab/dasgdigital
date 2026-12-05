@@ -34,7 +34,7 @@ export default function Upsell({ cliente, ofertas }) {
   }
   return (
     <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
-      {ofertas.map(k => <BtnSecondary key={k} small onClick={() => abrir(k)}>💡 {OFERTAS[k].botao}</BtnSecondary>)}
+      {ofertas.map(k => <BtnSecondary key={k} small onClick={() => abrir(k)}>{OFERTAS[k].botao}</BtnSecondary>)}
       {erro && <span style={{ color: '#b91c1c', fontSize: 12 }}>{erro}</span>}
     </span>
   );

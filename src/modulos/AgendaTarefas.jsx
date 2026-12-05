@@ -51,7 +51,7 @@ export const DEPARTAMENTOS = {
   clientes: { label: 'Clientes', curto: 'Clientes', cor: '#d97706' },
   atelie: { label: 'Ateliê', curto: 'Ateliê', cor: '#0ea5e9' },
   marketing: { label: 'Marketing', curto: 'Marketing', cor: '#e11d48' },
-  financeira: { label: 'Financeira 🔒', curto: 'Financeira', cor: '#0f766e' },
+  financeira: { label: 'Financeira (com senha)', curto: 'Financeira', cor: '#0f766e' },
   tissu: { label: 'Das G Tissu (tecidos)', curto: 'Das G Tissu', cor: '#7c3aed' },
 };
 export const TIPOS_ATENDIMENTO_AGENDA = ['completo', 'consultivo', 'orcamento', 'orientacao_tecido', 'cerimonial', 'my_personal_stylist', 'consultoria_express', 'personal_stylist'];
@@ -358,13 +358,13 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
     const t = TIPOS[a.tipo] || TIPOS.outro; const c = cli(a.cliente_id);
     return (
       <div key={a.id} onClick={(ev) => { ev.stopPropagation(); if (!a.conta) abrirEvento(a); }} style={{ background: t.cor + '22', border: `1px solid ${t.cor}`, borderRadius: 4, padding: '3px 6px', marginBottom: 4, fontSize: 11, cursor: a.conta ? 'default' : 'pointer', opacity: a.status === 'cancelado' ? 0.5 : 1, textDecoration: a.status === 'cancelado' ? 'line-through' : 'none' }}>
-        <div style={{ fontWeight: 700, color: t.cor, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span>{a.conta ? '💳' : hora(a.dt)} {a.status === 'confirmado' && '✓'}{a.link_meet && ' 🎥'}</span>{iconeEnviar(a, 10)}</div>
+        <div style={{ fontWeight: 700, color: t.cor, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span>{a.conta ? 'Conta' : hora(a.dt)} {a.status === 'confirmado' && '✓'}{a.link_meet && ' '}</span>{iconeEnviar(a, 10)}</div>
         <div style={{ color: '#374151', fontSize: 10, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.conta ? a.titulo : compacto ? t.label : (c?.nome || t.label)}</div>
       </div>
     );
   };
   const chipTarefa = (t) => (
-    <div key={'t' + t.id} onClick={(ev) => { ev.stopPropagation(); abrirTarefa(t); }} style={{ background: '#f3f4f6', border: '1px dashed #9ca3af', borderRadius: 4, padding: '2px 6px', marginBottom: 4, fontSize: 10, cursor: 'pointer', color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>☑ {t.hora ? t.hora.slice(0, 5) + ' ' : ''}{t.titulo}</div>
+    <div key={'t' + t.id} onClick={(ev) => { ev.stopPropagation(); abrirTarefa(t); }} style={{ background: '#f3f4f6', border: '1px dashed #9ca3af', borderRadius: 4, padding: '2px 6px', marginBottom: 4, fontSize: 10, cursor: 'pointer', color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.hora ? t.hora.slice(0, 5) + ' ' : ''}{t.titulo}</div>
   );
 
   return (
@@ -389,7 +389,7 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
       </div>
 
       {bloqueado(dep) && <PortaoFinanceira onLiberar={async () => { setLiberada(true); await onRecarregar?.(); }} />}
-      {dep === 'financeira' && liberada && <div style={{ marginBottom: 10 }}><BtnSecondary small onClick={() => { travarFinanceira(); setLiberada(false); setDep('todos'); }}>🔒 Travar Financeira</BtnSecondary></div>}
+      {dep === 'financeira' && liberada && <div style={{ marginBottom: 10 }}><BtnSecondary small onClick={() => { travarFinanceira(); setLiberada(false); setDep('todos'); }}>Travar Financeira</BtnSecondary></div>}
       {!bloqueado(dep) && <TabBar tabs={[{ id: 'agenda', label: 'Agenda' }, { id: 'atendimentos', label: 'Atendimentos' }, { id: 'tarefas', label: 'Tarefas', count: tarefasLiberadas.filter(t => t.status !== 'concluida').length }, { id: 'cancelamentos', label: 'Cancelamentos' }, { id: 'mensagens', label: 'Mensagens prontas' }]} active={aba} onChange={setAba} />}
 
       {!bloqueado(dep) && aba === 'agenda' && (
@@ -450,7 +450,7 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
                   </Card>
                 );
               })}
-              {tarefasDoDia(cursor).map(t => <Card key={t.id} onClick={() => abrirTarefa(t)} style={{ cursor: 'pointer', padding: 12 }}>☑ <b>{t.titulo}</b> <span style={{ color: '#9ca3af', fontSize: 12 }}>· {t.hora ? t.hora.slice(0, 5) + ' · ' : ''}{t.origem === 'nota' ? 'nota/tarefa' : 'tarefa'} · {(DEPARTAMENTOS[depT(t)] || {}).curto}</span></Card>)}
+              {tarefasDoDia(cursor).map(t => <Card key={t.id} onClick={() => abrirTarefa(t)} style={{ cursor: 'pointer', padding: 12 }}><b>{t.titulo}</b> <span style={{ color: '#9ca3af', fontSize: 12 }}>· {t.hora ? t.hora.slice(0, 5) + ' · ' : ''}{t.origem === 'nota' ? 'nota/tarefa' : 'tarefa'} · {(DEPARTAMENTOS[depT(t)] || {}).curto}</span></Card>)}
             </div>
           )}
 
@@ -566,7 +566,7 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
             </div>
             <Campo label="Local" value={evento.local} onChange={v => editarEvento({ local: v })} placeholder="Maison Das G, Show Room, endereço..." />
             {cli(evento.cliente_id)?.telefone && TIPOS[evento.tipo]?.meet && (
-              <div style={{ margin: '-6px 0 14px' }}><BtnSecondary small onClick={() => abrirChamadaWhatsApp(cli(evento.cliente_id).telefone)}>📹 Chamar por vídeo no WhatsApp</BtnSecondary></div>
+              <div style={{ margin: '-6px 0 14px' }}><BtnSecondary small onClick={() => abrirChamadaWhatsApp(cli(evento.cliente_id).telefone)}>Chamar por vídeo no WhatsApp</BtnSecondary></div>
             )}
             <Campo label="Observações" type="textarea" value={evento.observacoes} onChange={v => editarEvento({ observacoes: v })} />
 
@@ -577,7 +577,7 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
             )}
             {(evento.enviarConfirmacao || evento.id) && (
               <>
-                <Campo label="Mensagem para a cliente" type="textarea" rows={6} value={evento.mensagem} onChange={v => setEvento(p => ({ ...p, mensagem: v, msgEditada: true }))} ajuda={evento.cliente_id && !cli(evento.cliente_id)?.telefone ? '⚠ Esta cliente não tem telefone cadastrado.' : 'Você pode editar o texto antes de enviar.'} />
+                <Campo label="Mensagem para a cliente" type="textarea" rows={6} value={evento.mensagem} onChange={v => setEvento(p => ({ ...p, mensagem: v, msgEditada: true }))} ajuda={evento.cliente_id && !cli(evento.cliente_id)?.telefone ? 'Esta cliente não tem telefone cadastrado.' : 'Você pode editar o texto antes de enviar.'} />
                 {evento.id && <div style={{ marginBottom: 14 }}><BtnSecondary small disabled={salvando || !evento.cliente_id} onClick={reenviarConfirmacao}>{evento.confirmacao_enviada_em ? 'Reenviar confirmação' : 'Enviar confirmação'}</BtnSecondary></div>}
               </>
             )}

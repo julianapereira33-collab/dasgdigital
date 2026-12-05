@@ -49,7 +49,7 @@ export default function Notas({ tarefas = [], onRecarregar, resumo = false, onVe
   return (
     <Card style={{ padding: 16, marginBottom: 20, borderTop: '4px solid #c4a45a' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-        {resumo ? <h3 style={{ fontSize: 16, fontWeight: 800 }}>📝 Notas e lembretes</h3> : <div style={{ display: 'flex', gap: 8 }}>
+        {resumo ? <h3 style={{ fontSize: 16, fontWeight: 800 }}>Notas e lembretes</h3> : <div style={{ display: 'flex', gap: 8 }}>
           <BtnSecondary small onClick={() => setVerFeitas(false)}>{!verFeitas ? '● ' : ''}Abertas ({abertas.length})</BtnSecondary>
           <BtnSecondary small onClick={() => setVerFeitas(true)}>{verFeitas ? '● ' : ''}Concluídas ({feitas.length})</BtnSecondary>
         </div>}
@@ -79,7 +79,7 @@ export default function Notas({ tarefas = [], onRecarregar, resumo = false, onVe
               <div style={{ fontSize: 12, fontWeight: 700, color: atrasada ? '#b91c1c' : eHoje ? '#b45309' : '#6b7280' }}>{atrasada ? 'Atrasada · ' : eHoje ? 'Hoje · ' : ''}{dataBR(n.prazo)}</div>
               <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', textDecoration: feita ? 'line-through' : 'none', color: feita ? '#9ca3af' : '#111' }}>{textoDe(n)}</div>
             </div>
-            <button type="button" title="Editar" aria-label="Editar" onClick={() => setEdit({ id: n.id, texto: textoDe(n), data: n.prazo || hojeISO() })} style={{ border: 'none', background: 'none', cursor: 'pointer' }}>✏️</button>
+            <button type="button" title="Editar" aria-label="Editar" onClick={() => setEdit({ id: n.id, texto: textoDe(n), data: n.prazo || hojeISO() })} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#9a7a2c', textDecoration: 'underline', fontSize: 12 }}>editar</button>
             <button type="button" title="Excluir" aria-label="Excluir" onClick={() => excluir(n)} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#dc2626' }}>✕</button>
           </div>
         );
