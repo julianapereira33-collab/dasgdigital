@@ -1,7 +1,9 @@
 ﻿import { ETAPAS, SLUGS_ETAPA, FASES_FLUXO, TOTAL_ETAPAS } from './lib/etapas.js';
 import AssistenteChat from './modulos/AssistenteChat.jsx';
 import Painel from './modulos/Painel.jsx';
-import CentralTarefas, { AGENDAS } from './modulos/CentralTarefas.jsx';
+import { AGENDAS } from './modulos/CentralTarefas.jsx';
+import Servicos from './modulos/Servicos.jsx';
+import { Logins, Integracoes } from './modulos/Configuracoes.jsx';
 import Atendimento from './modulos/Atendimento.jsx';
 import OrdemServico from './modulos/OrdemServico.jsx';
 import Cadastros from './modulos/Cadastros.jsx';
@@ -966,6 +968,7 @@ export default function DasGCRM() {
   }, []);
 
   const [pagina, setPagina] = useState('dashboard');
+  const [abaCentral, setAbaCentral] = useState(null);
   const [osFocoId, setOsFocoId] = useState('');
   const abrirOS = (id) => { setOsFocoId(id); setPagina('os'); };
   const [foco, setFoco] = useState({ clienteId: '', tick: 0 });
@@ -1216,20 +1219,21 @@ export default function DasGCRM() {
 
   const nav = [
     { id: 'central', label: 'Central de Atendimento', dot: conversas.filter(c => c.nao_lidas > 0).length },
-    { id: 'dashboard', label: 'Painel (fluxograma)' },
+    { id: 'dashboard', label: 'Visão geral' },
     { id: 'agenda', label: 'Agenda e Tarefas' },
     { id: 'fluxo', label: 'Fluxo de Atendimento' },
     { id: 'atendimento', label: 'Atendimento (tipo, pagamento, quiz)', dot: quizEnvios.filter(q => q.status === 'respondido' && Date.now() - new Date(q.respondido_em).getTime() < 3 * 86400000).length },
     { id: 'clientes', label: 'Clientes' },
     { id: 'infoprodutos', label: 'Infoprodutos' },
     { id: 'escola', label: 'Escola (cursos e matrículas)' },
-    { id: 'cadastros', label: 'Departamentos e colaboradores' },
+    { id: 'cadastros', label: 'Colaboradores e departamentos' },
+    { id: 'logins', label: 'Logins e senha' },
+    { id: 'integracoes', label: 'Integrações' },
     { id: 'consultoria', label: 'Consultoria', dot: quizEnvios.filter(q => q.status === 'respondido' && Date.now() - new Date(q.respondido_em).getTime() < 3 * 86400000).length },
     { id: 'criacao', label: 'Criação' },
     { id: 'orcamentos', label: 'Orçamentos' },
     { id: 'pedidosvenda', label: 'Pedidos de Venda' },
     { id: 'processos', label: 'Processos (OS abertas)' },
-    { id: 'tarefas', label: 'Central de Tarefas', dot: tarefas.filter(t => t.status !== 'concluida' && t.departamento !== 'financeira').length },
     { id: 'os', label: 'Ordem de Serviço' },
     { id: 'provas', label: 'Provas e Entrega' },
     { id: 'financeiro', label: 'Financeiro' },
@@ -1238,24 +1242,25 @@ export default function DasGCRM() {
     { id: 'marketing', label: 'Central de Marketing' },
     { id: 'feedback', label: 'Feedback' },
     { id: 'relatorios', label: 'Relatórios' },
-    { id: 'produtos', label: 'Cadastro de Produto', dot: produtos.filter(p => (p.status_geral || 'em_aprovacao') === 'em_aprovacao').length },
-    { id: 'notas', label: 'Notas e Tarefas', dot: tarefas.filter(t => t.origem === 'nota' && t.status !== 'concluida' && t.prazo && t.prazo <= new Date().toLocaleDateString('sv-SE')).length },
+    { id: 'servicos', label: 'Serviços' },
+    { id: 'produtos', label: 'Produtos', dot: produtos.filter(p => (p.status_geral || 'em_aprovacao') === 'em_aprovacao').length },
+    { id: 'notas', label: 'Notas e Tarefas', dot: tarefas.filter(t => t.departamento !== 'financeira' && t.status !== 'concluida' && t.prazo && t.prazo <= new Date().toLocaleDateString('sv-SE')).length },
   ];
   const GRUPOS = [
-    { titulo: 'Painel', ids: ['dashboard', 'notas', 'central', 'fluxo', 'tarefas'] },
-    { titulo: '1 · Atendimento', ids: ['atendimento', 'agenda'] },
-    { titulo: '2 · Cadastro', ids: ['clientes', 'infoprodutos', 'cadastros'] },
+    { titulo: 'Painel', ids: ['dashboard', 'relatorios', 'notas', 'fluxo'] },
+    { titulo: '1 · Atendimento', ids: ['central', 'atendimento', 'agenda'] },
+    { titulo: '2 · Cadastro', ids: ['clientes', 'produtos', 'tecidos', 'servicos', 'infoprodutos'] },
     { titulo: '3 · Consultoria e Criação', ids: ['consultoria', 'criacao'] },
     { titulo: '4 · Orçamento e Venda', ids: ['orcamentos', 'pedidosvenda'] },
     { titulo: '5 · Ordem de Serviço', ids: ['os', 'fichas', 'provas', 'compras'] },
-    { titulo: 'Gestão', ids: ['processos', 'financeiro', 'marketing', 'feedback', 'relatorios'] },
-    { titulo: 'Catálogo', ids: ['produtos'] },
+    { titulo: 'Gestão', ids: ['processos', 'financeiro', 'marketing', 'feedback'] },
     { titulo: 'Escola', ids: ['escola'] },
+    { titulo: 'Configurações', engrenagem: true, ids: ['cadastros', 'logins', 'integracoes'] },
   ].map(g => ({ ...g, itens: g.ids.map(id => nav.find(n => n.id === id)).filter(Boolean) }));
 
   const renderPagina = () => {
     switch (pagina) {
-      case 'central': return <Central conversas={conversas} leads={leads} agenda={agenda} tarefas={tarefas} clientes={clientes} os={os} quizEnvios={quizEnvios}
+      case 'central': return <Central abaInicial={abaCentral} onAbriu={() => setAbaCentral(null)} conversas={conversas} leads={leads} agenda={agenda} tarefas={tarefas} clientes={clientes} os={os} quizEnvios={quizEnvios}
         servicos={MOCK_SERVICOS} respostas={respostas} conhecimento={conhecimento} canais={canais} promptPrincipal={promptPrincipal}
         bancoPendente={bancoPendente} onRecarregar={recarregar} onNavegar={setPagina} />;
       case 'produtos': return <CadastroProduto produtos={produtos} produtoFotos={produtoFotos} produtoVariantes={produtoVariantes}
@@ -1263,8 +1268,10 @@ export default function DasGCRM() {
         onSalvarVariante={salvarVariante} onRemoverVariante={removerVariante} onEscolherMosaico={escolherMosaico} />;
       case 'dashboard': return <Painel onRecarregar={recarregar} os={os} clientes={clientes} leads={leads} agenda={agenda} provas={provas} quizEnvios={quizEnvios} tarefas={tarefas} produtos={produtos} onNavegar={setPagina} onAbrirOS={abrirOS} />;
       case 'agenda': return <AgendaTarefas agenda={agenda} tarefas={tarefas} clientes={clientes} os={os} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={setPagina} />;
-      case 'notas': return <Mural tarefas={tarefas} colaboradores={colaboradores} onRecarregar={recarregar} />;
-      case 'tarefas': return <CentralTarefas tarefas={tarefas} clientes={clientes} onRecarregar={recarregar} />;
+      case 'notas': return <Mural tarefas={tarefas} colaboradores={colaboradores} clientes={clientes} onRecarregar={recarregar} onNavegar={setPagina} />;
+      case 'servicos': return <Servicos />;
+      case 'logins': return <Logins email={session.user.email} onNavegar={setPagina} />;
+      case 'integracoes': return <Integracoes onAbrirCentral={(aba) => { setAbaCentral(aba); setPagina('central'); }} />;
       case 'fluxo': return <FluxoPainel os={os} clientes={clientes} provas={provas} agenda={agenda} quizEnvios={quizEnvios} tarefas={tarefas} onAbrirOS={abrirOS} />;
       case 'clientes': return <Clientes clientes={clientes} os={os} quizEnvios={quizEnvios} agenda={agenda} onRecarregar={recarregar} onSalvar={salvarCliente} onIrFluxo={() => setPagina('fluxo')} onNavegar={setPagina} onAbrirOS={abrirOS} onAbrirCom={abrirCom} produtos={produtos} />;
       case 'cadastros': return <Cadastros departamentos={departamentos} colaboradores={colaboradores} onRecarregar={recarregar} />;

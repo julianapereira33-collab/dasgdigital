@@ -24,9 +24,15 @@ const D = {
   feedback: 'M12 3l2.700 5.700 6.300.800-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.800z',
   relatorios: 'M4 3v18h17 M8 17v-5 M12.500 17V7 M17 17v-8',
   produtos: 'M3 3h8l10 10-8 8L3 11z M7.500 7.500h.01',
+  engrenagem: 'M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M12 2v4 M12 18v4 M2 12h4 M18 12h4 M5 5l3 3 M16 16l3 3 M19 5l-3 3 M8 16l-3 3',
+  logins: 'M8 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M12 12h9 M18 12v4 M21 12v3',
+  fichas: 'M6 3h9l4 4v14H6z M15 3v4h4 M9 11h7 M9 15h7',
+  tecidos: 'M4 6h13a3 3 0 0 1 0 6H4z M4 6v12h13 M4 12v0',
+  integracoes: 'M9 3v5 M15 3v5 M6 8h12v3a6 6 0 0 1-12 0z M12 17v4',
+  servicos: 'M12 3l2.500 5.500L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.500-.500z M5 22h14',
 };
 // ícone de cada setor da barra (pela primeira função dele)
-export const ICONE_DO_SETOR = { dashboard: 'dashboard', atendimento: 'atendimento', clientes: 'clientes', consultoria: 'consultoria', orcamentos: 'orcamentos', os: 'os', processos: 'relatorios', produtos: 'produtos' };
+export const ICONE_DO_SETOR = { dashboard: 'dashboard', central: 'atendimento', atendimento: 'atendimento', clientes: 'clientes', consultoria: 'consultoria', orcamentos: 'orcamentos', os: 'os', processos: 'relatorios' };
 
 // Cor própria de cada função: [traço, preenchimento suave]. WhatsApp usa o verde padrão.
 const VERDE_WHATS = '#25D366';
@@ -36,7 +42,7 @@ const COR = {
   fluxo: ['#0369a1', '#bae6fd'], tarefas: ['#c2410c', '#fed7aa'], atendimento: ['#0e7490', '#a5f3fc'], infoprodutos: ['#dc2626', '#fecaca'],
   cadastros: ['#6d28d9', '#ddd6fe'], consultoria: ['#c026d3', '#f5d0fe'], criacao: ['#ea580c', '#fed7aa'], pedidosvenda: ['#db2777', '#fbcfe8'],
   processos: ['#475569', '#cbd5e1'], provas: ['#9f1239', '#fecdd3'], financeiro: ['#15803d', '#bbf7d0'], compras: ['#b45309', '#fde68a'],
-  marketing: ['#e11d48', '#fecdd3'], feedback: ['#ca8a04', '#fef08a'], relatorios: ['#1d4ed8', '#bfdbfe'], produtos: ['#92400e', '#fde0c2'],
+  marketing: ['#e11d48', '#fecdd3'], feedback: ['#ca8a04', '#fef08a'], relatorios: ['#1d4ed8', '#bfdbfe'], produtos: ['#92400e', '#fde0c2'], servicos: ['#a16207', '#f5e1bd'], engrenagem: ['#374151', '#d1d5db'], logins: ['#b45309', '#fde68a'], integracoes: ['#0369a1', '#bae6fd'], fichas: ['#4338ca', '#c7d2fe'], tecidos: ['#be123c', '#fecdd3'],
 };
 // formas fechadas pintadas atrás do traço
 const FUNDO = {
@@ -62,6 +68,7 @@ const FUNDO = {
   marketing: 'M4 10v4h3l9 5V5l-9 5z',
   feedback: 'M12 3l2.700 5.700 6.300.800-4.600 4.300 1.200 6.200L12 17l-5.600 3 1.200-6.200L3 9.500l6.300-.800z',
   produtos: 'M3 3h8l10 10-8 8L3 11z',
+  servicos: 'M12 3l2.500 5.500L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.500-.500z',
 };
 
 export default function Icone({ nome, tam = 18, traco = 1.6 }) {

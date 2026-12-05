@@ -16,7 +16,7 @@ export default function MenuTopo({ grupos, pagina, onNavegar, logo, email, onSai
           <img src={logo} alt="Das G" style={{ height: 40, objectFit: 'contain' }} />
         </button>
         <nav aria-label="Setores" style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', gap: 4, overflowX: 'auto' }}>
-          {grupos.map(g => {
+          {grupos.filter(g => !g.engrenagem).map(g => {
             const sel = g.titulo === atual.titulo;
             return (
               <button key={g.titulo} type="button" aria-expanded={sel} onClick={() => setAberto(g.titulo)} style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', padding: '8px 10px', border: 'none', borderRadius: 6, background: sel ? '#c4a45a' : 'transparent', color: sel ? '#111' : '#d1d5db', fontSize: 13, fontWeight: 700 }}>
@@ -26,6 +26,14 @@ export default function MenuTopo({ grupos, pagina, onNavegar, logo, email, onSai
           })}
         </nav>
         <div style={{ fontSize: 12, color: '#9ca3af', display: 'flex', gap: 10, alignItems: 'center' }}>
+          {grupos.filter(g => g.engrenagem).map(g => {
+            const sel = g.titulo === atual.titulo;
+            return (
+              <button key={g.titulo} type="button" aria-label={g.titulo} title={g.titulo} aria-expanded={sel} onClick={() => setAberto(g.titulo)} style={{ display: 'flex', padding: 7, border: 'none', borderRadius: 6, background: sel ? '#c4a45a' : 'transparent' }}>
+                <span style={{ display: 'flex', padding: 3, borderRadius: '50%', background: '#fff' }}><Icone nome="engrenagem" tam={18} traco={1.8} /></span>
+              </button>
+            );
+          })}
           <button type="button" onClick={onSair} title={`Sair de ${email}`} style={{ background: 'none', border: 'none', color: '#c4a45a', textDecoration: 'underline', fontSize: 12 }}>Sair</button>
         </div>
       </div>

@@ -181,7 +181,7 @@ const QUIZ_CERIMONIAL = [
 // As perguntas do Raio X entram antes da última seção ("Para fechar").
 function unirComRaioX(base) {
   const vistos = new Set(base.flatMap(s => s.perguntas.map(p => p.id)));
-  const extras = QUIZ_RAIOX.map(s => ({ ...s, perguntas: s.perguntas.filter(p => !vistos.has(p.id)) })).filter(s => s.perguntas.length);
+  const extras = QUIZ_RAIOX.map(s => ({ ...s, perguntas: s.perguntas.filter(p => !vistos.has(p.id) && !p.soRaioX) })).filter(s => s.perguntas.length);
   return [...base.slice(0, -1), ...extras, base[base.length - 1]];
 }
 

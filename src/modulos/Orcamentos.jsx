@@ -5,6 +5,7 @@ import { criarAtividadeDaEtapa, ROTULO_ETAPA } from '../lib/api.js';
 import { enviarWhatsApp } from '../lib/whatsapp.js';
 import MateriaisOS, { custoMaterial } from './MateriaisOS.jsx';
 import Arquivos from './Arquivos.jsx';
+import PlanilhaMateriais from './PlanilhaMateriais.jsx';
 import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Campo, Aviso, fmtDate, erroDeSchema } from './ui.jsx';
 
 // Orçamento = planilha de formação de preço. Materiais (com 3 cotações) + horas + taxas + margem.
@@ -198,7 +199,8 @@ export default function Orcamentos({ os, clientes, onRecarregar, osFixoId = '', 
             </div>
           )}
           {(aba === 'planilha' || aba === 'whatsapp') && !orc && <Card style={{ textAlign: 'center', color: '#9ca3af', padding: 30 }}>Clique em "Novo orçamento" ou escolha um existente.</Card>}
-          {aba === 'planilha' && orc && calc && (
+          {aba === 'planilha' && orc && calc && (<>
+            <PlanilhaMateriais osId={osId} materiais={materiais} setMateriais={setMateriais} onMudou={carregarMateriais} bloqueada={aprovado} />
             <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 20, alignItems: 'start' }}>
               <Card>
                 <h3 style={{ fontWeight: 700, marginBottom: 12 }}>Mão de obra e taxas</h3>
@@ -213,7 +215,7 @@ export default function Orcamentos({ os, clientes, onRecarregar, osFixoId = '', 
               </Card>
               <Card>
                 <h3 style={{ fontWeight: 700, marginBottom: 8 }}>Formação do preço</h3>
-                {resumo('Materiais (cotação escolhida)', brl(custoMateriais))}
+                {resumo('Tecidos e materiais', brl(custoMateriais))}
                 {resumo(`Mão de obra (${calc.horas} h)`, brl(calc.maoDeObra))}
                 {resumo('Outros custos', brl(n(orc.outros_custos)))}
                 {resumo('Custo total', brl(calc.custoTotal), true)}
@@ -226,10 +228,10 @@ export default function Orcamentos({ os, clientes, onRecarregar, osFixoId = '', 
                   {aprovado && <Badge label={'Aprovado em ' + fmtDate(orc.aprovado_em)} color="#16a34a" />}
                   {aprovado && <BtnSecondary disabled={ocupado} onClick={virarVenda}>Transformar em pedido de venda</BtnSecondary>}
                 </div>
-                <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 8 }}>Materiais vêm da aba "Materiais e cotações".</div>
+                <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 8 }}>Para comparar até 3 fornecedores, use a aba "Materiais e cotações".</div>
               </Card>
             </div>
-          )}
+          </>)}
           {aba === 'whatsapp' && orc && calc && (
             <Card>
               <h3 style={{ fontWeight: 700, marginBottom: 8 }}>Texto do orçamento para a cliente</h3>

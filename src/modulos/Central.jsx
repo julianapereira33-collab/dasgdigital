@@ -33,8 +33,9 @@ const COMO_CONECTAR = {
   tiktok: 'O TikTok só libera mensagens por API para contas Business aprovadas e depende da disponibilidade no seu país — confirme no TikTok for Business antes. Alternativa que funciona hoje: usar formulário de captação de leads do TikTok Ads enviando para um webhook do n8n, que cria o lead aqui.',
 };
 
-export default function Central({ conversas, leads, agenda, tarefas, clientes, os, quizEnvios = [], servicos, respostas, conhecimento, canais, promptPrincipal, bancoPendente, onRecarregar, onNavegar }) {
-  const [aba, setAba] = useState('painel');
+export default function Central({ conversas, leads, agenda, tarefas, clientes, os, quizEnvios = [], servicos, respostas, conhecimento, canais, promptPrincipal, bancoPendente, onRecarregar, onNavegar, abaInicial, onAbriu }) {
+  const [aba, setAba] = useState(abaInicial || 'painel');
+  useEffect(() => { onAbriu?.(); }, []);
   const [canalSel, setCanalSel] = useState('whatsapp');
   const [convSel, setConvSel] = useState(null);
   const [filtro, setFiltro] = useState('todos');
@@ -260,7 +261,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
       {/* ═════ PAINEL ═════ */}
       {aba === 'painel' && (
         <div>
-          <TarefasPorAgenda tarefas={tarefas} onAbrir={() => onNavegar?.('tarefas')} />
+          <TarefasPorAgenda tarefas={tarefas} onAbrir={() => onNavegar?.('notas')} />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14, marginBottom: 24 }}>
             {atalhosCard(conversas.filter(c => funilDe(c).aguardaHumano).length, '🙋 Aguardando humano', '#dc2626', () => { setAba('conversas'); setFiltro('humano'); })}
             {atalhosCard(naoLidasTotal, 'Conversas aguardando você', '#f59e0b', () => { setAba('conversas'); setFiltro('sem_resposta'); })}
