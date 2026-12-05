@@ -151,7 +151,7 @@ const QUIZ_ORCAMENTO = [
   },
 ];
 
-// My Personal Stylist: o quiz completo + a parte de acessórios, cabelo e make
+// Minha Estilista: o quiz completo + a parte de acessórios, cabelo e make
 const QUIZ_MPS = [...QUIZ_COMPLETO.slice(0, -1), {
   id: 'producao', titulo: 'Acessórios, cabelo e make', intro: 'A produção completa: do sapato à maquiagem.',
   perguntas: [
@@ -177,7 +177,7 @@ const QUIZ_CERIMONIAL = [
     ] },
 ];
 
-// Estilista Express e My Personal Stylist incluem o Raio X: um questionário só, sem repetir pergunta.
+// Feito para Mim e Minha Estilista incluem o Raio X: um questionário só, sem repetir pergunta.
 // As perguntas do Raio X entram antes da última seção ("Para fechar").
 function unirComRaioX(base) {
   const vistos = new Set(base.flatMap(s => s.perguntas.map(p => p.id)));
