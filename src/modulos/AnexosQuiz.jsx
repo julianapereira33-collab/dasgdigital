@@ -18,10 +18,34 @@ async function reduzir(arquivo) {
     return blob && blob.size < arquivo.size ? new File([blob], arquivo.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : arquivo;
   } catch { return arquivo; }
 }
+// Vídeo: o arquivo NÃO sai do celular. Tiramos alguns quadros (fotos) dele no próprio navegador e só eles são enviados.
+async function quadrosDoVideo(arquivo, n = 6) {
+  const url = URL.createObjectURL(arquivo);
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+  const espera = (ev, ms) => new Promise((ok, falha) => { const t = setTimeout(() => falha(new Error('tempo')), ms); v.addEventListener(ev, () => { clearTimeout(t); ok(); }, { once: true }); });
+  try {
+    v.load();
+    await espera('loadeddata', 15000);
+    const dur = isFinite(v.duration) && v.duration > 0 ? v.duration : 1;
+    const saida = [];
+    for (let i = 0; i < n; i++) {
+      const pronto = espera('seeked', 6000);
+      v.currentTime = Math.min(dur - 0.05, dur * (i + 0.5) / n);
+      await pronto;
+      const esc = Math.min(1, 1280 / Math.max(v.videoWidth || 1, v.videoHeight || 1));
+      const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * esc); c.height = Math.round(v.videoHeight * esc);
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+      if (b) saida.push(new File([b], `quadro-${i + 1}.jpg`, { type: 'image/jpeg' }));
+    }
+    return saida;
+  } finally { URL.revokeObjectURL(url); }
+}
 const limpaNome = (n) => String(n || 'arquivo').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-60);
 
 // Campo da cliente (página pública): texto opcional + fotos/prints. Valor: { texto, arquivos: [{ caminho, nome }] }
-export function CampoAnexo({ token, campo, valor, onChange, estiloCampo, cor }) {
+export function CampoAnexo({ token, campo, valor, onChange, estiloCampo, cor, video = false, max = MAX_ARQUIVOS }) {
   const v = typeof valor === 'string' ? { texto: valor, arquivos: [] } : (valor || { texto: '', arquivos: [] });
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
@@ -33,16 +57,25 @@ export function CampoAnexo({ token, campo, valor, onChange, estiloCampo, cor }) 
     const lista = Array.from(e.target.files || []); e.target.value = '';
     if (!lista.length) return;
     setErro('');
-    if (arquivos.length + lista.length > MAX_ARQUIVOS) { setErro(`Pode anexar até ${MAX_ARQUIVOS} arquivos aqui.`); return; }
+    if (!video && arquivos.length + lista.length > max) { setErro(`Pode anexar até ${max} arquivos aqui.`); return; }
     setEnviando(true);
     const novos = []; const pv = {};
+    const fila = [];
     for (const bruto of lista) {
-      const f = await reduzir(bruto);
+      if (video && bruto.type.startsWith('video/')) {
+        try { (await quadrosDoVideo(bruto)).forEach(q => fila.push({ bruto: { name: bruto.name.replace(/\.\w+$/, '') + '-' + q.name }, f: q, quadro: true })); }
+        catch { setErro('Não consegui ler o vídeo "' + bruto.name + '" neste aparelho. Envie fotos no lugar.'); }
+      } else fila.push({ bruto, f: null });
+    }
+    for (const item of fila) {
+      if (arquivos.length + novos.length >= max) { setErro(`Pode anexar até ${max} arquivos aqui.`); break; }
+      const bruto = item.bruto;
+      const f = item.f || await reduzir(bruto);
       if (f.size > MAX_MB * 1024 * 1024) { setErro(`"${bruto.name}" é grande demais (máx. ${MAX_MB} MB).`); continue; }
       const caminho = `${token}/${campo}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${limpaNome(f.name)}`;
       const { error } = await supabase.storage.from(BUCKET_ANEXOS).upload(caminho, f, { contentType: f.type || undefined, upsert: false });
       if (error) { setErro('Não consegui enviar "' + bruto.name + '". Confira o tipo (foto ou PDF) e tente de novo.'); continue; }
-      novos.push({ caminho, nome: bruto.name });
+      novos.push(item.quadro ? { caminho, nome: bruto.name, quadro_video: true } : { caminho, nome: bruto.name });
       if (f.type.startsWith('image/')) pv[caminho] = URL.createObjectURL(f);
     }
     setPrevias(p => ({ ...p, ...pv }));
@@ -61,11 +94,11 @@ export function CampoAnexo({ token, campo, valor, onChange, estiloCampo, cor }) 
             <button type="button" aria-label="Remover anexo" onClick={() => tirar(a.caminho)} style={{ position: 'absolute', top: 2, right: 2, width: 20, height: 20, borderRadius: '50%', border: 'none', background: 'rgba(0,0,0,.65)', color: '#fff', cursor: 'pointer', fontSize: 12, lineHeight: '20px', padding: 0 }}>×</button>
           </div>
         ))}
-        {arquivos.length < MAX_ARQUIVOS && (
-          <button type="button" disabled={enviando} onClick={() => entrada.current?.click()} style={{ width: 78, height: 78, borderRadius: 8, border: `2px dashed ${cor}`, background: '#fffdf7', color: cor, cursor: 'pointer', fontSize: 12, fontWeight: 700, padding: 4 }}>{enviando ? 'Enviando...' : '＋ Anexar foto'}</button>
+        {arquivos.length < max && (
+          <button type="button" disabled={enviando} onClick={() => entrada.current?.click()} style={{ width: 78, height: 78, borderRadius: 8, border: `2px dashed ${cor}`, background: '#fffdf7', color: cor, cursor: 'pointer', fontSize: 12, fontWeight: 700, padding: 4 }}>{enviando ? 'Enviando...' : (video ? '＋ Foto ou vídeo' : '＋ Anexar foto')}</button>
         )}
       </div>
-      <input ref={entrada} type="file" accept="image/*,application/pdf" multiple onChange={escolher} style={{ display: 'none' }} />
+      <input ref={entrada} type="file" accept={video ? "image/*,video/*" : "image/*,application/pdf"} multiple onChange={escolher} style={{ display: 'none' }} />
       {erro && <div style={{ color: '#b91c1c', fontSize: 13, marginTop: 6 }}>{erro}</div>}
     </div>
   );

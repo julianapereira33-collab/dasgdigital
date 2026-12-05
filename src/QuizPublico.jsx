@@ -104,10 +104,11 @@ export default function QuizPublico({ token, modo }) {
       {secao.perguntas.map(p => (
         <div key={p.id} style={{ marginBottom: 20 }}>
           <label style={{ display: 'block', fontWeight: 600, fontSize: 14, marginBottom: 8 }}>{p.label}</label>
+          {p.ajuda && <div style={{ fontSize: 13, color: '#6b7280', margin: '-4px 0 8px' }}>{p.ajuda}</div>}
           {p.tipo === 'texto' && <input value={resp[p.id] || ''} onChange={e => mudar(p.id, e.target.value)} style={campoBase} />}
           {p.tipo === 'numero' && <input type="number" inputMode="decimal" value={resp[p.id] || ''} onChange={e => mudar(p.id, e.target.value)} style={campoBase} />}
           {p.tipo === 'data' && <input type="date" value={resp[p.id] || ''} onChange={e => mudar(p.id, e.target.value)} style={campoBase} />}
-          {p.tipo === 'anexo' && <CampoAnexo token={token} campo={p.id} valor={resp[p.id]} onChange={v => mudar(p.id, v)} estiloCampo={campoBase} cor={dourado} />}
+          {p.tipo === 'anexo' && <CampoAnexo token={token} campo={p.id} valor={resp[p.id]} onChange={v => mudar(p.id, v)} estiloCampo={campoBase} cor={dourado} video={!!p.video} max={p.max} />}
           {p.tipo === 'longo' && <textarea rows={4} value={resp[p.id] || ''} onChange={e => mudar(p.id, e.target.value)} style={{ ...campoBase, resize: 'vertical' }} />}
           {p.tipo === 'escolha' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
