@@ -205,7 +205,7 @@ export default function Consultoria({ clientes, os, quizEnvios, onRecarregar, on
             <div style={{ marginLeft: 'auto', display: 'flex', gap: 10, alignItems: 'center' }}>
               <span style={{ color: '#c4a45a', fontWeight: 700, fontSize: 18, fontFamily: 'monospace' }}>{fmtTimer(timer)}</span>
               <button onClick={() => setRodando(r => !r)} disabled={!osSel} style={{ padding: '6px 14px', background: rodando ? '#ef4444' : '#22c55e', color: '#fff', border: 'none', borderRadius: 6, fontWeight: 600, cursor: 'pointer' }}>{rodando ? 'Pausar' : 'Iniciar'}</button>
-              <BtnSecondary small disabled={!osSel || !cli?.telefone} onClick={chamarVideo}>📹 Chamar por vídeo no WhatsApp</BtnSecondary>
+              <BtnSecondary small disabled={!osSel || !cli?.telefone} onClick={chamarVideo}>Chamar por vídeo no WhatsApp</BtnSecondary>
               <BtnPrimary small disabled={!osSel || ocupado} onClick={finalizar}>{ocupado ? 'Salvando...' : 'Finalizar consultoria'}</BtnPrimary>
             </div>
           </div>

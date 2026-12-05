@@ -40,7 +40,7 @@ export default function PortaoFinanceira({ onLiberar }) {
   const st = { width: '100%', maxWidth: 320, padding: '10px 12px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 15, boxSizing: 'border-box', marginBottom: 10 };
   return (
     <Card style={{ maxWidth: 420, margin: '20px 0' }}>
-      <h3 style={{ marginBottom: 6 }}>🔒 Agenda Financeira</h3>
+      <h3 style={{ marginBottom: 6 }}>Agenda Financeira</h3>
       <p style={{ color: '#6b7280', fontSize: 13, marginBottom: 14 }}>{temSenha ? 'Digite a senha para ver compromissos, tarefas e contas a pagar.' : 'Ainda não existe senha. Crie uma agora — ela protege a agenda e as tarefas financeiras.'}</p>
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
       <input type="password" autoFocus value={senha} onChange={e => setSenha(e.target.value)} onKeyDown={e => e.key === 'Enter' && enviar()} placeholder={temSenha ? 'Senha' : 'Nova senha'} style={st} />

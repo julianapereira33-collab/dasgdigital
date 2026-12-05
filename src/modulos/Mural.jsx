@@ -96,7 +96,7 @@ export default function Mural({ tarefas = [], colaboradores = [], clientes = [],
     const c = CORES[situacao(t)];
     return (
       <div key={t.id} data-nota={t.titulo} data-situacao={situacao(t)} onClick={() => abrir(t)} style={{ background: c.fundo, borderTop: `5px solid ${c.borda}`, padding: 12, display: 'flex', flexDirection: 'column', gap: 6, minHeight: 150, cursor: 'pointer', boxShadow: '0 2px 6px rgba(0,0,0,.10)' }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: c.texto }}>{atrasada(t) ? '⚠ Atrasada · ' : ''}{quando(t)}{prioDe(t) === 'alta' ? ' · ★ Alta' : ''}</div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: c.texto }}>{atrasada(t) ? 'Atrasada · ' : ''}{quando(t)}{prioDe(t) === 'alta' ? ' · Alta' : ''}</div>
         {titulo(t)}
         {t.descricao && <div style={{ fontSize: 13, color: '#374151', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{t.descricao}</div>}
         <div style={{ flex: 1 }} />
@@ -114,7 +114,7 @@ export default function Mural({ tarefas = [], colaboradores = [], clientes = [],
           {titulo(t)}
           <div style={{ fontSize: 12, color: '#6b7280' }}>{[quem(t), origem(t), t.descricao?.split('\n')[0]].filter(Boolean).join(' — ')}</div>
         </div>
-        <div style={{ fontSize: 12, fontWeight: 700, color: c.texto }}>{atrasada(t) ? '⚠ Atrasada · ' : ''}{quando(t)}</div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: c.texto }}>{atrasada(t) ? 'Atrasada · ' : ''}{quando(t)}</div>
         {botoes(t)}
       </Card>
     );
@@ -164,8 +164,8 @@ export default function Mural({ tarefas = [], colaboradores = [], clientes = [],
         <span style={{ flex: 1 }} />
         {onNavegar && <BtnSecondary small onClick={() => onNavegar('cadastros')}>Gerenciar setores</BtnSecondary>}
         {liberada
-          ? <BtnSecondary small onClick={() => { travarFinanceira(); setLiberada(false); setSetor(''); }}>🔒 Travar Financeira</BtnSecondary>
-          : <BtnSecondary small onClick={() => setPedirSenha(v => !v)}>🔒 Abrir Financeira</BtnSecondary>}
+          ? <BtnSecondary small onClick={() => { travarFinanceira(); setLiberada(false); setSetor(''); }}>Travar Financeira</BtnSecondary>
+          : <BtnSecondary small onClick={() => setPedirSenha(v => !v)}>Abrir Financeira</BtnSecondary>}
       </div>
 
       {pedirSenha && !liberada && <PortaoFinanceira onLiberar={async () => { setLiberada(true); setPedirSenha(false); await onRecarregar(); }} />}

@@ -89,9 +89,9 @@ export default function LeitorCor({ paleta = [], valor, onEscolher }) {
       <div style={{ fontSize: 11, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', marginBottom: 8 }}>Cor da peça</div>
       {erro && <Aviso tipo="atencao">{erro}</Aviso>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-        {!stream ? <BtnSecondary small onClick={abrirCamera}>📷 Ler pela câmera</BtnSecondary> : <><BtnPrimary small onClick={capturar}>Ler cor agora</BtnPrimary><BtnSecondary small onClick={fechar}>Fechar câmera</BtnSecondary></>}
+        {!stream ? <BtnSecondary small onClick={abrirCamera}>Ler pela câmera</BtnSecondary> : <><BtnPrimary small onClick={capturar}>Ler cor agora</BtnPrimary><BtnSecondary small onClick={fechar}>Fechar câmera</BtnSecondary></>}
         <label style={{ fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', border: '1px solid #d1d5db', borderRadius: 6, padding: '5px 12px' }}>
-          🖼 Escolher foto<input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={e => e.target.files?.[0] && lerArquivo(e.target.files[0])} />
+          Escolher foto<input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={e => e.target.files?.[0] && lerArquivo(e.target.files[0])} />
         </label>
       </div>
       {stream && (

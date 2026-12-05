@@ -100,7 +100,7 @@ export default function Roleta({ pagina, onNavegar, onDuvidas, funcoes, salvos, 
       })}
       {aberta && [
         gira && controle(14, 'Girar para trás', '‹', () => girar(-1)),
-        controle(45, 'Personalizar atalhos', '⚙', () => { fechar(); setConfigurando(true); }),
+        controle(45, 'Personalizar atalhos', '', () => { fechar(); setConfigurando(true); }),
         gira && controle(76, 'Girar para a frente', '›', () => girar(1)),
       ]}
       {aberta && nomeFoco && (
