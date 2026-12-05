@@ -16,6 +16,11 @@ import CriacaoOS from './modulos/Criacao.jsx';
 import Mural from './modulos/Mural.jsx';
 import MenuTopo from './modulos/MenuTopo.jsx';
 import Roleta from './modulos/Roleta.jsx';
+import Financeiro from './modulos/Financeiro.jsx';
+import Tecidos from './modulos/Tecidos.jsx';
+import FichasTecnicas from './modulos/FichasTecnicas.jsx';
+import CentralCompras from './modulos/CentralCompras.jsx';
+import Relatorios from './modulos/Relatorios.jsx';
 import React, { useState, useRef, useEffect } from 'react';
 import { supabase } from './lib/supabaseClient.js';
 import CadastroProduto from './modulos/CadastroProduto.jsx';
@@ -853,197 +858,6 @@ function Provas({ os, clientes, provas }) {
   );
 }
 
-// ── MÓDULO: FINANCEIRO ────────────────────────────────────
-function Financeiro({ pedidos, clientes, os, contasPagar }) {
-  const [aba, setAba] = useState('receber');
-
-  const totalReceber = pedidos.reduce((acc, p) => acc + p.parcelas.filter(x => x.status === 'pendente').reduce((a, x) => a + x.valor, 0), 0);
-  const totalPagar = contasPagar.filter(c => c.status === 'pendente').reduce((a, c) => a + c.valor, 0);
-  const totalRecebido = pedidos.reduce((acc, p) => acc + p.parcelas.filter(x => x.status === 'recebido').reduce((a, x) => a + x.valor, 0), 0);
-
-  return (
-    <div>
-      <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 6 }}>Financeiro</h1>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginBottom: 24 }}>
-        <Card style={{ borderTop: '4px solid #22c55e' }}>
-          <div style={{ fontSize: 22, fontWeight: 700, color: '#22c55e' }}>{fmt(totalRecebido)}</div>
-          <div style={{ fontSize: 13, color: '#6b7280' }}>Total recebido</div>
-        </Card>
-        <Card style={{ borderTop: '4px solid #f59e0b' }}>
-          <div style={{ fontSize: 22, fontWeight: 700, color: '#f59e0b' }}>{fmt(totalReceber)}</div>
-          <div style={{ fontSize: 13, color: '#6b7280' }}>A receber</div>
-        </Card>
-        <Card style={{ borderTop: '4px solid #ef4444' }}>
-          <div style={{ fontSize: 22, fontWeight: 700, color: '#ef4444' }}>{fmt(totalPagar)}</div>
-          <div style={{ fontSize: 13, color: '#6b7280' }}>A pagar</div>
-        </Card>
-      </div>
-
-      <TabBar tabs={[{ id: 'receber', label: 'Contas a receber' }, { id: 'pagar', label: 'Contas a pagar' }, { id: 'fluxo', label: 'Fluxo de caixa' }]} active={aba} onChange={setAba} />
-
-      {aba === 'receber' && (
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
-            <BtnPrimary small>Nova conta</BtnPrimary>
-          </div>
-          {pedidos.flatMap(p => {
-            const cli = clientes.find(c => c.id === p.cliente_id);
-            return p.parcelas.map((parc, i) => ({
-              ...parc, pedido_num: p.numero, cliente_nome: cli?.nome, key: `${p.id}-${i}`,
-            }));
-          }).map(item => (
-            <Card key={item.key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <div>
-                <div style={{ fontWeight: 600 }}>{item.cliente_nome}</div>
-                <div style={{ fontSize: 13, color: '#6b7280' }}>{item.pedido_num} · {item.descricao} · {item.forma}</div>
-                <div style={{ fontSize: 12, color: '#9ca3af' }}>Venc: {fmtDate(item.vencimento)}</div>
-              </div>
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                <span style={{ fontWeight: 700, fontSize: 16 }}>{fmt(item.valor)}</span>
-                <Badge label={item.status === 'recebido' ? 'Recebido' : 'Pendente'} color={item.status === 'recebido' ? '#22c55e' : '#f59e0b'} />
-                {item.status === 'pendente' && <BtnPrimary small>Dar baixa</BtnPrimary>}
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      {aba === 'pagar' && (
-        <div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 14 }}>
-            <BtnPrimary small>Nova conta</BtnPrimary>
-          </div>
-          {contasPagar.map(c => (
-            <Card key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <div>
-                <div style={{ fontWeight: 600 }}>{c.descricao}</div>
-                <div style={{ fontSize: 13, color: '#6b7280' }}>{c.fornecedor} · {c.forma}</div>
-                <div style={{ fontSize: 12, color: '#9ca3af' }}>Venc: {fmtDate(c.vencimento)} · {c.categoria} {c.recorrente && <span style={{ color: '#6366f1' }}> · Recorrente</span>}</div>
-              </div>
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                <span style={{ fontWeight: 700, fontSize: 16, color: '#ef4444' }}>{fmt(c.valor)}</span>
-                <Badge label={c.status} color={c.status === 'pago' ? '#22c55e' : '#ef4444'} />
-                {c.status === 'pendente' && <BtnPrimary small>Marcar pago</BtnPrimary>}
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      {aba === 'fluxo' && (
-        <Card>
-          <h3 style={{ fontWeight: 700, marginBottom: 20 }}>Fluxo de Caixa — Novembro 2024</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 16, marginBottom: 20 }}>
-            <div style={{ background: '#f0fdf4', borderRadius: 8, padding: 16, textAlign: 'center' }}>
-              <div style={{ fontSize: 11, color: '#9ca3af', textTransform: 'uppercase', marginBottom: 6 }}>Entradas</div>
-              <div style={{ fontWeight: 700, fontSize: 22, color: '#22c55e' }}>{fmt(totalRecebido)}</div>
-            </div>
-            <div style={{ background: '#fef2f2', borderRadius: 8, padding: 16, textAlign: 'center' }}>
-              <div style={{ fontSize: 11, color: '#9ca3af', textTransform: 'uppercase', marginBottom: 6 }}>Saidas</div>
-              <div style={{ fontWeight: 700, fontSize: 22, color: '#ef4444' }}>{fmt(contasPagar.filter(c => c.status === 'pago').reduce((a, c) => a + c.valor, 0))}</div>
-            </div>
-            <div style={{ background: '#f0f9ff', borderRadius: 8, padding: 16, textAlign: 'center' }}>
-              <div style={{ fontSize: 11, color: '#9ca3af', textTransform: 'uppercase', marginBottom: 6 }}>Saldo</div>
-              <div style={{ fontWeight: 700, fontSize: 22, color: '#3b82f6' }}>{fmt(totalRecebido - contasPagar.filter(c => c.status === 'pago').reduce((a, c) => a + c.valor, 0))}</div>
-            </div>
-          </div>
-          <div style={{ color: '#9ca3af', fontSize: 14, textAlign: 'center' }}>
-            Graficos e projecoes disponiveis apos integracao com Supabase
-          </div>
-        </Card>
-      )}
-    </div>
-  );
-}
-
-// ── MÓDULO: CENTRAL DE COMPRAS ────────────────────────────
-function CentralCompras({ listas, clientes, os }) {
-  const [filtroStatus, setFiltroStatus] = useState('todos');
-  const [filtroOS, setFiltroOS] = useState('todos');
-
-  const todosItens = listas.flatMap(l => {
-    const o = os.find(x => x.id === l.os_id);
-    const c = clientes.find(x => x.id === l.cliente_id);
-    return l.itens.map(it => ({ ...it, os_num: o?.numero, cliente: c?.nome, lista_id: l.id }));
-  });
-
-  const filtrados = todosItens.filter(it => {
-    const okStatus = filtroStatus === 'todos' || it.status === filtroStatus;
-    const okOS = filtroOS === 'todos' || it.os_num === filtroOS;
-    return okStatus && okOS;
-  });
-
-  const totalPendente = filtrados.filter(it => it.status === 'pendente').reduce((a, it) => a + (it.qtd * (it.valor_unit || 0)), 0);
-
-  return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 24 }}>
-        <div>
-          <h1 style={{ fontSize: 24, fontWeight: 700 }}>Central de Compras</h1>
-          <p style={{ color: '#6b7280', marginTop: 4 }}>Consolidacao de todos os materiais necessarios</p>
-        </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <Badge label={`${filtrados.filter(it => it.status === 'pendente').length} pendentes`} color="#f59e0b" size="lg" />
-          <span style={{ fontWeight: 700, color: '#ef4444' }}>{fmt(totalPendente)}</span>
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
-        {['todos', 'pendente', 'comprado'].map(f => (
-          <button key={f} onClick={() => setFiltroStatus(f)} style={{ padding: '6px 14px', borderRadius: 20, border: 'none', fontSize: 13, fontWeight: 600, cursor: 'pointer', background: filtroStatus === f ? '#111' : '#f3f4f6', color: filtroStatus === f ? '#fff' : '#374151' }}>
-            {f === 'todos' ? 'Todos' : f === 'pendente' ? 'Pendentes' : 'Comprados'}
-          </button>
-        ))}
-        <select value={filtroOS} onChange={e => setFiltroOS(e.target.value)} style={{ padding: '6px 12px', border: '1px solid #d1d5db', borderRadius: 20, fontSize: 13 }}>
-          <option value="todos">Todas as OS</option>
-          {os.map(o => <option key={o.id} value={o.numero}>{o.numero}</option>)}
-        </select>
-      </div>
-
-      <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ background: '#111' }}>
-              {['Item', 'Qtd', 'Fornecedor', 'OS / Cliente', 'Valor', 'Status', 'Acao'].map(h => (
-                <th key={h} style={{ padding: '10px 14px', textAlign: 'left', color: '#c4a45a', fontWeight: 600, fontSize: 12 }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {filtrados.map((it, i) => (
-              <tr key={it.id} style={{ borderBottom: '1px solid #f3f4f6', background: it.status === 'comprado' ? '#f0fdf4' : i % 2 === 0 ? '#fff' : '#fafafa' }}>
-                <td style={{ padding: '10px 14px' }}>
-                  <div style={{ fontWeight: 600, fontSize: 14 }}>{it.item}</div>
-                  {it.obs && <div style={{ fontSize: 11, color: '#9ca3af' }}>{it.obs}</div>}
-                </td>
-                <td style={{ padding: '10px 14px', fontSize: 14 }}>{it.qtd} {it.unidade}</td>
-                <td style={{ padding: '10px 14px', fontSize: 14, color: '#6b7280' }}>{it.fornecedor}</td>
-                <td style={{ padding: '10px 14px', fontSize: 13, color: '#6b7280' }}>
-                  <div>{it.os_num}</div>
-                  <div style={{ fontSize: 11 }}>{it.cliente}</div>
-                </td>
-                <td style={{ padding: '10px 14px', fontWeight: 600 }}>
-                  {it.valor_unit ? fmt(it.qtd * it.valor_unit) : '—'}
-                </td>
-                <td style={{ padding: '10px 14px' }}>
-                  <Badge label={it.status === 'comprado' ? 'Comprado' : 'Pendente'} color={it.status === 'comprado' ? '#22c55e' : '#f59e0b'} />
-                </td>
-                <td style={{ padding: '10px 14px' }}>
-                  {it.status === 'pendente' && (
-                    <button style={{ padding: '4px 10px', background: '#22c55e', color: '#fff', border: 'none', borderRadius: 4, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Comprado</button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {filtrados.length === 0 && <div style={{ padding: 24, textAlign: 'center', color: '#9ca3af' }}>Nenhum item encontrado</div>}
-      </div>
-    </div>
-  );
-}
-
 // ── MÓDULO: FEEDBACK ──────────────────────────────────────
 function FeedbackMod({ feedbacks, clientes, os }) {
   const nps = feedbacks.length > 0 ? Math.round(feedbacks.reduce((a, f) => a + (f.indicaria ? 1 : 0), 0) / feedbacks.length * 100) : 0;
@@ -1104,34 +918,6 @@ function FeedbackMod({ feedbacks, clientes, os }) {
     </div>
   );
 }
-
-// ── MÓDULO: RELATÓRIOS ────────────────────────────────────
-function Relatorios({ pedidos, os, clientes, feedbacks }) {
-  const totalFaturado = pedidos.reduce((a, p) => a + p.valor_total, 0);
-  const totalRecebido = pedidos.reduce((acc, p) => acc + p.parcelas.filter(x => x.status === 'recebido').reduce((a, x) => a + x.valor, 0), 0);
-  const ticketMedio = pedidos.length ? totalFaturado / pedidos.length : 0;
-
-  return (
-    <div>
-      <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 24 }}>Relatorios</h1>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginBottom: 24 }}>
-        <Card><div style={{ fontSize: 22, fontWeight: 700, color: '#22c55e' }}>{fmt(totalFaturado)}</div><div style={{ fontSize: 13, color: '#6b7280' }}>Faturamento total</div></Card>
-        <Card><div style={{ fontSize: 22, fontWeight: 700, color: '#c4a45a' }}>{fmt(ticketMedio)}</div><div style={{ fontSize: 13, color: '#6b7280' }}>Ticket medio</div></Card>
-        <Card><div style={{ fontSize: 22, fontWeight: 700, color: '#6366f1' }}>{clientes.length}</div><div style={{ fontSize: 13, color: '#6b7280' }}>Clientes atendidas</div></Card>
-      </div>
-      <Card>
-        <h3 style={{ fontWeight: 700, marginBottom: 16 }}>Faturamento por canal</h3>
-        {[['Ateliê / Costura', fmt(totalFaturado * 0.7), '#c4a45a'], ['Consultoria Online', fmt(totalFaturado * 0.2), '#6366f1'], ['Show Room', fmt(totalFaturado * 0.1), '#22c55e']].map(([label, val, cor]) => (
-          <div key={label} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid #f3f4f6' }}>
-            <span style={{ fontSize: 14 }}>{label}</span>
-            <span style={{ fontWeight: 700, color: cor }}>{val}</span>
-          </div>
-        ))}
-      </Card>
-    </div>
-  );
-}
-
 
 // ── LOGIN ─────────────────────────────────────────────────
 function Login() {
@@ -1447,6 +1233,8 @@ export default function DasGCRM() {
     { id: 'provas', label: 'Provas e Entrega' },
     { id: 'financeiro', label: 'Financeiro' },
     { id: 'compras', label: 'Central de Compras' },
+    { id: 'fichas', label: 'Fichas Técnicas' },
+    { id: 'tecidos', label: 'Catálogo de Tecidos' },
     { id: 'marketing', label: 'Central de Marketing' },
     { id: 'feedback', label: 'Feedback' },
     { id: 'relatorios', label: 'Relatórios' },
@@ -1459,9 +1247,9 @@ export default function DasGCRM() {
     { titulo: '2 · Cadastro', ids: ['clientes', 'infoprodutos', 'cadastros'] },
     { titulo: '3 · Consultoria e Criação', ids: ['consultoria', 'criacao'] },
     { titulo: '4 · Orçamento e Venda', ids: ['orcamentos', 'pedidosvenda'] },
-    { titulo: '5 · Ordem de Serviço', ids: ['os', 'provas', 'compras'] },
+    { titulo: '5 · Ordem de Serviço', ids: ['os', 'fichas', 'provas', 'compras'] },
     { titulo: 'Gestão', ids: ['processos', 'financeiro', 'marketing', 'feedback', 'relatorios'] },
-    { titulo: 'Catálogo', ids: ['produtos'] },
+    { titulo: 'Catálogo', ids: ['produtos', 'tecidos'] },
   ].map(g => ({ ...g, itens: g.ids.map(id => nav.find(n => n.id === id)).filter(Boolean) }));
 
   const renderPagina = () => {
@@ -1488,11 +1276,13 @@ export default function DasGCRM() {
       case 'pedidosvenda': return <PedidosVenda clientes={clientes} os={os} produtos={produtos} clienteNovoId={foco.clienteId} abrirTick={foco.tick} onRecarregar={recarregar} />;
       case 'processos': return <Processos os={os} clientes={clientes} onAbrirCliente={(o) => abrirOS(o.id)} />;
       case 'provas': return <ProvasOS os={os} clientes={clientes} onRecarregar={recarregar} />;
-      case 'financeiro': return <Financeiro pedidos={pedidos} clientes={clientes} os={os} contasPagar={contasPagar} />;
-      case 'compras': return <CentralCompras listas={listas} clientes={clientes} os={os} />;
+      case 'financeiro': return <Financeiro clientes={clientes} os={os} />;
+      case 'compras': return <CentralCompras clientes={clientes} os={os} />;
+      case 'fichas': return <FichasTecnicas os={os} clientes={clientes} colaboradores={colaboradores} onNavegar={setPagina} />;
+      case 'tecidos': return <Tecidos />;
       case 'marketing': return <Marketing os={os} clientes={clientes} />;
       case 'feedback': return <FeedbackMod feedbacks={feedbacks} clientes={clientes} os={os} />;
-      case 'relatorios': return <Relatorios pedidos={pedidos} os={os} clientes={clientes} feedbacks={feedbacks} />;
+      case 'relatorios': return <Relatorios os={os} clientes={clientes} />;
       default: return <Painel onRecarregar={recarregar} os={os} clientes={clientes} leads={leads} agenda={agenda} provas={provas} quizEnvios={quizEnvios} tarefas={tarefas} produtos={produtos} onNavegar={setPagina} onAbrirOS={abrirOS} />;
     }
   };

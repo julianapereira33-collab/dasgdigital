@@ -9,8 +9,8 @@ export function Badge({ label, color = '#6366f1' }) {
   return <span style={{ background: color + '22', color, border: `1px solid ${color}55`, borderRadius: 20, padding: '2px 8px', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>{label}</span>;
 }
 
-export function Card({ children, style = {}, onClick }) {
-  return <div onClick={onClick} style={{ background: '#fff', borderRadius: 10, border: '1px solid #e5e7eb', padding: 20, ...style }}>{children}</div>;
+export function Card({ children, style = {}, onClick, className }) {
+  return <div className={className} onClick={onClick} style={{ background: '#fff', borderRadius: 10, border: '1px solid #e5e7eb', padding: 20, ...style }}>{children}</div>;
 }
 
 export function BtnPrimary({ children, onClick, small, disabled, type = 'button' }) {
