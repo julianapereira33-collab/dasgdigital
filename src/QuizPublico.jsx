@@ -5,7 +5,7 @@ import { secoesDoQuiz } from './modulos/quizConsultoria.js';
 import { CampoAnexo } from './modulos/AnexosQuiz.jsx';
 
 const dourado = '#c4a45a';
-const TITULO_POR_TIPO = { completo: 'Estilista Express · Questionário', consultivo: 'My Consultora · Questionário', orcamento: 'My Orçamento', mps: 'My Personal Stylist · Questionário', raiox: 'Raio X do Estilo · Questionário', tecido: 'My Curadoria de Tecidos', cerimonial: 'Stylist Cerimonial · Questionário' };
+const TITULO_POR_TIPO = { completo: 'Feito para Mim · Questionário', consultivo: 'Meu Look Ideal · Questionário', orcamento: 'Meu Orçamento', mps: 'Minha Estilista · Questionário', raiox: 'Raio X do Estilo · Questionário', tecido: 'Curadoria de Tecidos', cerimonial: 'Minha Assessora de Imagem · Questionário' };
 const chaveRascunho = (t) => 'dasg_quiz_' + t;
 
 export default function QuizPublico({ token, modo }) {

@@ -24,9 +24,9 @@ export const SECOES_DOSSIE = [
   ['estilo_pessoal', 'Estilo pessoal', 'textarea'],
   ['biotipo', 'Biotipo e proporções', 'textarea'],
   ['posicionamento', 'Posicionamento de imagem', 'textarea'],
-  ['guarda_roupa', 'Guarda-roupa (My Personal Stylist)', 'textarea'],
-  ['tecnicas', 'Técnicas e harmonização (My Personal Stylist)', 'textarea'],
-  ['roteiro_imagem', 'Roteiro de imagem (My Personal Stylist)', 'textarea'],
+  ['guarda_roupa', 'Guarda-roupa (Minha Estilista)', 'textarea'],
+  ['tecnicas', 'Técnicas e harmonização (Minha Estilista)', 'textarea'],
+  ['roteiro_imagem', 'Roteiro de imagem (Minha Estilista)', 'textarea'],
 ];
 const MEDIDAS = TODAS_MEDIDAS;
 const msgErro = (e) => erroDeSchema(e) ? 'Falta aplicar a migração 20261104000000 no Supabase. ' + e.message : (e.message || String(e));
@@ -53,7 +53,7 @@ export default function Criacao({ os, clientes, quizEnvios, onRecarregar, onNave
   const cli = osSel ? clientes.find(c => c.id === osSel.cliente_id) : null;
   const quiz = osSel ? quizEnvios.filter(q => q.ordem_servico_id === osSel.id && q.status === 'respondido').sort((a, b) => new Date(b.respondido_em) - new Date(a.respondido_em))[0] : null;
   const notas = briefing?.consultoria_anotacoes?.anotacoes || {};
-  const semDossie = osSel?.tipo_atendimento === 'consultivo'; // My Consultora: atendimento e criação, sem dossiê
+  const semDossie = osSel?.tipo_atendimento === 'consultivo'; // Meu Look Ideal: atendimento e criação, sem dossiê
 
   useEffect(() => {
     setBriefing(null); setDossie(null); setFichaId(null); setFicha({ medidas: {}, observacoes: '' }); setErro(''); setAviso('');

@@ -309,17 +309,17 @@ const MOCK_FEEDBACK = [
 ];
 
 const MOCK_SERVICOS = [
-  { id: 's1', nome: 'Estilista Express', slug: 'completo', descricao: 'Consultoria completa com criação autoral: online (IA + 30 min com a Ju) ou presencial.',
+  { id: 's1', nome: 'Feito para Mim', slug: 'completo', descricao: 'Consultoria completa com criação autoral: online (IA + 30 min com a Ju) ou presencial.',
     inclui: ['Para uma ocasião específica', 'Raio X do Estilo incluso', 'Videochamada de 30 min', 'Criação, croqui, dossiê e ficha técnica', 'Orçamento para confecção'], faixa_preco: 'R$ 397,00', pagamento: ['A definir'] },
-  { id: 's2', nome: 'My Consultora', slug: 'consultivo', descricao: 'Com a Ju, direcionada a um evento: referências, modelo e harmonização.',
+  { id: 's2', nome: 'Meu Look Ideal', slug: 'consultivo', descricao: 'Com a Ju, direcionada a um evento: referências, modelo e harmonização.',
     inclui: ['Atendimento e criação', '1 croqui e 1 proposta', 'Orçamento', 'Sem Raio X e sem dossiê'], faixa_preco: 'R$ 147,00', pagamento: ['A definir'] },
-  { id: 's3', nome: 'My Orçamento', slug: 'orcamento', descricao: 'Gratuito. Para quem já tem o modelo e quer que a DAS G faça.',
+  { id: 's3', nome: 'Meu Orçamento', slug: 'orcamento', descricao: 'Gratuito. Para quem já tem o modelo e quer que a DAS G faça.',
     inclui: ['Avaliação de viabilidade', 'Orçamento com descrição técnica'], faixa_preco: 'Gratuito', pagamento: ['—'] },
-  { id: 's4', nome: 'My Curadoria de Tecidos', slug: 'orientacao_tecido', descricao: 'Consultoria técnica na Das G Tissu: tecido e metragem para o modelo.',
+  { id: 's4', nome: 'Curadoria de Tecidos', slug: 'orientacao_tecido', descricao: 'Consultoria técnica na Das G Tissu: tecido e metragem para o modelo.',
     inclui: ['Tecido, caimento e estrutura', 'Estimativa de metragem', 'Croqui simplificado e harmonização'], faixa_preco: 'R$ 47,00', pagamento: ['A definir'] },
-  { id: 's5', nome: 'Stylist Cerimonial', slug: 'cerimonial', descricao: 'Acompanhamento no dia do evento, do salão até a entrada (2 horas).',
+  { id: 's5', nome: 'Minha Assessora de Imagem', slug: 'cerimonial', descricao: 'Acompanhamento no dia do evento, do salão até a entrada (2 horas).',
     inclui: ['Acompanha enquanto ela se arruma e se veste', 'Leva até a entrada do evento'], faixa_preco: 'R$ 497,00', pagamento: ['A definir'] },
-  { id: 's6', nome: 'My Personal Stylist', slug: 'my_personal_stylist', descricao: 'Pacote VIP completo.',
+  { id: 's6', nome: 'Minha Estilista', slug: 'my_personal_stylist', descricao: 'Pacote VIP completo.',
     inclui: ['Consultoria de imagem e guarda-roupa', 'Raio X do Estilo e Minha Paleta inclusos', 'Dossiê completo e roteiro de imagem', 'Orientação de acessórios, cabelo e make'], faixa_preco: 'R$ 947,00', pagamento: ['A definir'] },
   { id: 's7', nome: 'Raio X do Estilo', slug: 'raio_x', descricao: 'Digital, por questionário: autoconhecimento, estilo pessoal e biotipo.',
     inclui: ['Dossiê de posicionamento de imagem', 'O que vestir para valorizar e equilibrar o corpo'], faixa_preco: 'R$ 97,00', pagamento: ['Cakto'] },

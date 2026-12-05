@@ -9,12 +9,12 @@ import { FormCancelamento, RelatorioCancelamentos, lerCancelamento, comCancelame
 
 // dep = departamento padrão do tipo (a Juliana pode trocar ao criar o evento)
 const TIPOS = {
-  completo: { label: 'Estilista Express', cor: '#8b5cf6', dep: 'clientes', meet: true },
-  consultivo: { label: 'My Consultora', cor: '#c4a45a', dep: 'clientes', meet: true },
-  orcamento: { label: 'My Orçamento', cor: '#f97316', dep: 'clientes' },
-  orientacao_tecido: { label: 'My Curadoria de Tecidos', cor: '#7c3aed', dep: 'clientes' },
-  cerimonial: { label: 'Stylist Cerimonial', cor: '#be185d', dep: 'clientes' },
-  my_personal_stylist: { label: 'My Personal Stylist', cor: '#6d28d9', dep: 'clientes', meet: true },
+  completo: { label: 'Feito para Mim', cor: '#8b5cf6', dep: 'clientes', meet: true },
+  consultivo: { label: 'Meu Look Ideal', cor: '#c4a45a', dep: 'clientes', meet: true },
+  orcamento: { label: 'Meu Orçamento', cor: '#f97316', dep: 'clientes' },
+  orientacao_tecido: { label: 'Curadoria de Tecidos', cor: '#7c3aed', dep: 'clientes' },
+  cerimonial: { label: 'Minha Assessora de Imagem', cor: '#be185d', dep: 'clientes' },
+  my_personal_stylist: { label: 'Minha Estilista', cor: '#6d28d9', dep: 'clientes', meet: true },
   // tipos antigos: só para eventos já existentes, não aparecem ao criar
   consultoria_express: { label: 'Atendimento (antigo)', cor: '#c4a45a', dep: 'clientes', meet: true, legado: true },
   personal_stylist: { label: 'Personal Stylist (antigo)', cor: '#8b5cf6', dep: 'clientes', meet: true, legado: true },

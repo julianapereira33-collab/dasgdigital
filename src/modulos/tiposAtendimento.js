@@ -2,29 +2,29 @@
 // "cobra" = tem pagamento antes do atendimento. Os tipos antigos continuam válidos para OS já criadas.
 export const TIPOS_ATENDIMENTO = {
   completo: {
-    label: 'Estilista Express', preco: 397, cobra: true, quiz: 'completo', pagamento: 'do Estilista Express',
+    label: 'Feito para Mim', preco: 397, cobra: true, quiz: 'completo', pagamento: 'do Feito para Mim',
     duracao: 'Online (apoio de IA + 30 min com a Ju) ou presencial',
     inclui: ['Para uma ocasião específica', 'Raio X do Estilo incluso, no mesmo questionário', 'Videochamada de 30 min com a Ju (ou presencial)', 'Biotipo, estilo, colorimetria e dress code', 'Criação, croqui, dossiê e ficha técnica do vestido', 'Orçamento para confecção'],
   },
   consultivo: {
-    label: 'My Consultora', preco: 147, cobra: true, quiz: 'consultivo', pagamento: 'da My Consultora',
+    label: 'Meu Look Ideal', preco: 147, cobra: true, quiz: 'consultivo', pagamento: 'do Meu Look Ideal',
     inclui: ['Atendimento e criação', 'Questionário do evento e do vestido', '1 croqui e 1 proposta', 'Orçamento para confecção', 'Não inclui Raio X nem dossiê'],
   },
   orcamento: {
-    label: 'My Orçamento (gratuito)', preco: 0, cobra: false, quiz: 'orcamento', pagamento: 'do orçamento',
+    label: 'Meu Orçamento (gratuito)', preco: 0, cobra: false, quiz: 'orcamento', pagamento: 'do orçamento',
     inclui: ['Para quem já tem foto, desenho ou referência do vestido', 'Avaliação de viabilidade e orçamento'],
   },
   orientacao_tecido: {
-    label: 'My Curadoria de Tecidos', preco: 47, cobra: true, quiz: 'tecido', pagamento: 'da My Curadoria de Tecidos',
+    label: 'Curadoria de Tecidos', preco: 47, cobra: true, quiz: 'tecido', pagamento: 'da Curadoria de Tecidos',
     inclui: ['Orientação de tecido, caimento e estrutura (na Das G Tissu)', 'Estimativa de metragem', 'Croqui simplificado e harmonização'],
   },
   cerimonial: {
-    label: 'Stylist Cerimonial', preco: 497, cobra: true, quiz: 'cerimonial', pagamento: 'do Stylist Cerimonial',
+    label: 'Minha Assessora de Imagem', preco: 497, cobra: true, quiz: 'cerimonial', pagamento: 'da Minha Assessora de Imagem',
     duracao: '2 horas, do salão até a entrada do evento',
     inclui: ['Acompanhamento no dia do evento, enquanto ela se arruma e se veste', 'Leva a cliente até a entrada (não permanece no evento)'],
   },
   my_personal_stylist: {
-    label: 'My Personal Stylist (pacote VIP)', preco: 947, cobra: true, quiz: 'mps', pagamento: 'do My Personal Stylist',
+    label: 'Minha Estilista (pacote VIP)', preco: 947, cobra: true, quiz: 'mps', pagamento: 'da Minha Estilista',
     inclui: ['Consultoria de imagem e guarda-roupa', 'Raio X do Estilo incluso, no mesmo questionário', 'Minha Paleta inclusa', 'Técnicas e harmonização, dossiê completo e roteiro de imagem', 'Orientação de acessórios, cabelo e make'],
   },
   // tipos antigos (OS já existentes): seguem funcionando, não aparecem para novas OS
