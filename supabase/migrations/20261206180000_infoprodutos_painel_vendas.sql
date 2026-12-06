@@ -16,7 +16,7 @@ select
   case
     when b.prod ~ 'raio\s*x' or b.eh_estilista then 'raio_x'
     when b.prod ~ 'paleta' then 'minha_paleta'
-    when b.prod ~ 'atlas' then 'atlas_tecidos'
+    when b.prod ~ 'atlas|guia\s*t[eê]xtil' then 'atlas_tecidos'
     when b.prod ~ 'fique\s*magra' then 'fique_magra_fotos'
     when b.prod ~ 'my\s*stylist' then 'my_stylist'
   end as produto_slug,
@@ -41,7 +41,7 @@ select
   case when b.eh_estilista then 'minha_estilista' end as incluso_em,
   b.valor as valor_pedido
 from base b
-where b.prod ~ 'raio\s*x|paleta|atlas|fique\s*magra|my\s*stylist' or b.eh_estilista;
+where b.prod ~ 'raio\s*x|paleta|atlas|guia\s*t[eê]xtil|fique\s*magra|my\s*stylist' or b.eh_estilista;
 
 comment on view public.infoprodutos_vendas is 'Pedidos Cakto dos infoprodutos com situação, origem (utm, b2b, afiliada) e vínculo com serviço (Raio X incluso na Minha Estilista). Lido pela aba Vendas e origem do CRM.';
 grant select on public.infoprodutos_vendas to authenticated;
