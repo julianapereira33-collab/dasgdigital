@@ -66,7 +66,7 @@ export default function Hoje({ email = '', conversas = [], agenda = [], tarefas 
 
   const atrasos = useMemo(() => {
     const t = tarefas.filter(x => x.status !== 'concluida' && x.departamento !== 'financeira' && x.prazo && x.prazo < hoje)
-      .map(x => ({ chave: 't' + x.id, texto: x.titulo, sub: `Tarefa · prazo ${new Date(x.prazo + 'T12:00:00').toLocaleDateString('pt-BR')}`, ir: () => onNavegar('agenda') }));
+      .map(x => ({ chave: 't' + x.id, texto: x.titulo, sub: `Tarefa · prazo ${new Date(x.prazo + 'T12:00:00').toLocaleDateString('pt-BR')}`, ir: () => onNavegar('agenda', { aba: 'tarefas' }) }));
     const e = esteira.etapas.filter(x => x.prazo && x.prazo < hoje).map(x => {
       const at = esteira.ats.find(a => a.id === x.atendimento_id);
       return at && { chave: 'e' + x.id, texto: `${nomeCliente(at.cliente_id) || at.titulo || at.numero}: ${x.nome}`, sub: `Etapa atrasada · ${at.numero}`, ir: () => onAbrirAtendimento?.(at.id) };
@@ -78,7 +78,7 @@ export default function Hoje({ email = '', conversas = [], agenda = [], tarefas 
 
   const prioridades = useMemo(() => {
     const t = tarefas.filter(x => x.status !== 'concluida' && x.departamento !== 'financeira' && x.prioridade === 'alta')
-      .map(x => ({ chave: 'pt' + x.id, texto: x.titulo, sub: `Tarefa${x.prazo ? ' · ' + new Date(x.prazo + 'T12:00:00').toLocaleDateString('pt-BR') : ''}`, ir: () => onNavegar('agenda') }));
+      .map(x => ({ chave: 'pt' + x.id, texto: x.titulo, sub: `Tarefa${x.prazo ? ' · ' + new Date(x.prazo + 'T12:00:00').toLocaleDateString('pt-BR') : ''}`, ir: () => onNavegar('agenda', { aba: 'tarefas' }) }));
     const a = esteira.ats.filter(x => x.prioridade === 'alta').map(x => {
       const atual = esteira.etapas.filter(e => e.atendimento_id === x.id).sort((p, q) => (p.status === 'andamento' ? -1 : 0) - (q.status === 'andamento' ? -1 : 0) || p.ordem - q.ordem)[0];
       return { chave: 'pa' + x.id, texto: `${nomeCliente(x.cliente_id) || x.titulo || x.numero}${atual ? ': ' + atual.nome : ''}`, sub: `Atendimento ${x.numero}`, ir: () => onAbrirAtendimento?.(x.id) };
@@ -143,10 +143,6 @@ export default function Hoje({ email = '', conversas = [], agenda = [], tarefas 
             <div style={{ fontSize: 13, color: '#6b7280' }}>{t.rot}</div>
           </button>))}
       </div>
-      {onRapido && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
-        <button type="button" style={st.atalho} onClick={() => onNavegar('agenda')}>Abrir agenda</button>
-        <button type="button" style={st.atalho} onClick={() => onNavegar('atendimentos', { novo: true })}>Novo atendimento</button>
-      </div>}
 
       <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar cliente, telefone, @instagram ou número da OS"
         aria-label="Buscar" style={{ width: '100%', padding: '12px 14px', fontSize: 16, border: '1px solid #d1d5db', borderRadius: 8, marginBottom: 16, background: '#fff' }} />
@@ -180,8 +176,8 @@ export default function Hoje({ email = '', conversas = [], agenda = [], tarefas 
             <Linha key={a.id} item={{ texto: `${hora(a.data_hora)} · ${a.titulo || a.tipo || 'Compromisso'}`, sub: [nomeCliente(a.cliente_id), a.local].filter(Boolean).join(' · '), ir: () => onNavegar('agenda') }} />
           )) : !bloqueiosHoje.length && <div style={st.vazio}>Nenhum compromisso hoje.</div>}
           {tarefasHoje.length > 0 && <>
-            <h3 style={{ ...st.titulo, marginTop: 16 }}>Tarefas para hoje</h3>
-            {tarefasHoje.map(t => <Linha key={t.id} item={{ texto: t.titulo, sub: [t.responsavel, nomeCliente(t.cliente_id)].filter(Boolean).join(' · '), ir: () => onNavegar('agenda') }} />)}
+            <h3 style={{ ...st.titulo, marginTop: 16 }}>Tarefas do dia</h3>
+            {tarefasHoje.map(t => <Linha key={t.id} item={{ texto: t.titulo, sub: [t.responsavel, nomeCliente(t.cliente_id)].filter(Boolean).join(' · '), ir: () => onNavegar('agenda', { aba: 'tarefas' }) }} />)}
           </>}
           {notasHoje.length > 0 && <>
             <h3 style={{ ...st.titulo, marginTop: 16 }}>Minhas notas do dia</h3>

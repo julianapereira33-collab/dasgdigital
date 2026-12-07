@@ -10,7 +10,7 @@ export const DEPS_ESTEIRA = {
   aluguel: 'Aluguel',
   textil: 'Têxtil',
   couture: 'Couture',
-  pret_a_porter: 'Prêt-à-porter',
+  pret_a_porter: 'Venda pronta entrega',
   escola: 'Escola',
   digital: 'Digital',
 };

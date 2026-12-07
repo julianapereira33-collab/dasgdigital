@@ -122,8 +122,8 @@ function ClienteRapido({ clientes, value, onChange, onRecarregar, label = 'Clien
   );
 }
 
-export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvios = [], onRecarregar, onNavegar, email = '', colaboradores = [] }) {
-  const [aba, setAba] = useState('agenda');
+export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvios = [], onRecarregar, onNavegar, email = '', colaboradores = [], abaInicial }) {
+  const [aba, setAba] = useState(abaInicial || 'agenda');
   const [view, setView] = useState('semana');
   const [cursor, setCursor] = useState(inicioDia(new Date()));
   const [evento, setEvento] = useState(null);

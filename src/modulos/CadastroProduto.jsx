@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import CadastroTecidos from './CadastroTecidos.jsx';
 
 // ── Helpers locais (duplicados de DasGCRMv4.jsx deliberadamente — módulo novo em
 // arquivo próprio, não puxa do monólito pra não criar acoplamento cruzado) ──
@@ -97,6 +98,15 @@ export default function CadastroProduto({
   const [produtosSelecionados, setProdutosSelecionados] = useState(() => new Set());
   const [fotosSelecionadas, setFotosSelecionadas] = useState(() => new Set());
   const [baixandoFotos, setBaixandoFotos] = useState(false);
+  // Categorias como no Bling: Tecidos é uma categoria de Produto, não um cadastro à parte.
+  const [categoria, setCategoria] = useState('todas');
+  const catDe = (p) => (/^TEC-/i.test(p.codigo || '') ? 'Tecidos' : ((p.categoria_produto || '').split('>>')[0].trim() || 'Sem categoria'));
+  const categorias = useMemo(() => {
+    const m = new Map([['Tecidos', 0]]);
+    (produtos || []).forEach(p => { const c = catDe(p); m.set(c, (m.get(c) || 0) + 1); });
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
+  }, [produtos]); // eslint-disable-line react-hooks/exhaustive-deps
+  const produtosCat = categoria === 'todas' ? (produtos || []) : (produtos || []).filter(p => catDe(p) === categoria);
 
   const abrirProduto = (p) => {
     setSelecionado(p);
@@ -235,8 +245,16 @@ export default function CadastroProduto({
 
   return (
     <div>
-      <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 6 }}>Cadastro de Produto</h1>
-      <p style={{ color: '#6b7280', marginBottom: 24 }}>Fluxo Vitrine IA — cadastro por WhatsApp com aprovação aqui</p>
+      <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 6 }}>Produtos</h1>
+      <p style={{ color: '#6b7280', marginBottom: 12 }}>Um cadastro só, separado por categoria (como no Bling). Tecidos é uma categoria de produto.</p>
+      <div role="group" aria-label="Categoria" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
+        {[['todas', 'Todas', (produtos || []).length], ...categorias.map(([c, n]) => [c, c, n])].map(([id, rot, n]) => (
+          <button key={id} type="button" aria-pressed={categoria === id} onClick={() => setCategoria(id)}
+            style={{ padding: '6px 14px', borderRadius: 20, border: '1px solid ' + (categoria === id ? '#111' : '#e5e7eb'), background: categoria === id ? '#111' : '#fff', color: categoria === id ? '#fff' : '#374151', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            {rot} <span style={{ opacity: 0.6 }}>{n}</span>
+          </button>))}
+      </div>
+      {categoria === 'Tecidos' ? <CadastroTecidos /> : <>
 
       {produtosSelecionados.size > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, padding: 10, background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8 }}>
@@ -248,7 +266,7 @@ export default function CadastroProduto({
 
       <div style={{ display: 'flex', gap: 16 }}>
         {STATUS_PRODUTO.map(s => {
-          const doStatus = (produtos || []).filter(p => (p.status_geral || 'em_aprovacao') === s.id);
+          const doStatus = produtosCat.filter(p => (p.status_geral || 'em_aprovacao') === s.id);
           return (
             <div key={s.id} style={{ flex: 1, minWidth: 260 }}>
               <div style={{ background: '#111', color: '#c4a45a', padding: '8px 12px', borderRadius: '8px 8px 0 0', fontWeight: 700, fontSize: 12, textTransform: 'uppercase', letterSpacing: 1 }}>
@@ -275,6 +293,7 @@ export default function CadastroProduto({
           );
         })}
       </div>
+      </>}
 
       {selecionado && form && (
         <Drawer open={!!selecionado} onClose={() => setSelecionado(null)} title={form.nome || form.codigo}>

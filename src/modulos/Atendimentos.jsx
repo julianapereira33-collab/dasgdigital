@@ -125,7 +125,6 @@ function NovoAtendimento({ clientes, modelos, onCriado }) {
     const mod = modelos.find(m => m.departamento === d);
     setF(p => ({ ...p, item: chave, departamento: d, modelo_id: mod?.id || p.modelo_id }));
   };
-  const escolherDep = (d) => { const mod = modelos.find(m => m.departamento === d); setF(p => ({ ...p, departamento: d, modelo_id: mod?.id || '' })); };
   const grupos = useMemo(() => {
     const g = { servico: 'Serviços', infoproduto: 'Infoprodutos', curso: 'Escola', produto: 'Produtos e tecidos' };
     return Object.entries(g).map(([k, rot]) => ({ rot, itens: itens.filter(i => i.tipo === k) })).filter(x => x.itens.length);
@@ -133,7 +132,7 @@ function NovoAtendimento({ clientes, modelos, onCriado }) {
   const modelo = modelos.find(m => m.id === f.modelo_id);
 
   async function salvar() {
-    if (!f.departamento) { setErro('Escolha o departamento.'); return; }
+    if (!f.modelo_id || !f.departamento) { setErro('Escolha o tipo de atendimento.'); return; }
     setOcupado(true); setErro('');
     const r = await abrirAtendimento({ ...f, item });
     setOcupado(false);
@@ -144,6 +143,16 @@ function NovoAtendimento({ clientes, modelos, onCriado }) {
   return (
     <div>
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
+      <div style={{ marginBottom: 14 }}>
+        <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#6b7280', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 }}>Tipo de atendimento *</label>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8 }}>
+          {modelos.map(m => (
+            <button key={m.id} type="button" aria-pressed={f.modelo_id === m.id} onClick={() => setF(p => ({ ...p, modelo_id: m.id, departamento: m.departamento }))}
+              style={{ textAlign: 'left', padding: '10px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 13, border: '1px solid ' + (f.modelo_id === m.id ? '#111' : '#e5e7eb'), background: f.modelo_id === m.id ? '#111' : '#fff', color: f.modelo_id === m.id ? '#fff' : '#111' }}>
+              <b>{DEPS_ESTEIRA[m.departamento] || m.departamento}</b><div style={{ fontSize: 11, opacity: 0.75, marginTop: 2 }}>{m.nome}</div>
+            </button>))}
+        </div>
+      </div>
       <SeletorCliente clientes={clientes} value={f.cliente_id} onChange={v => set('cliente_id', v)} label="Cliente (opcional)" />
       <div style={{ marginBottom: 14 }}>
         <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#6b7280', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>Serviço ou produto</label>
@@ -152,8 +161,7 @@ function NovoAtendimento({ clientes, modelos, onCriado }) {
           {grupos.map(g => <optgroup key={g.rot} label={g.rot}>{g.itens.map(i => <option key={i.chave} value={i.chave}>{i.ref ? i.ref + ' · ' : ''}{i.nome}{i.ativo ? '' : ' (inativo)'}</option>)}</optgroup>)}
         </select>
       </div>
-      <Campo label="Departamento" value={f.departamento} onChange={escolherDep} options={Object.entries(DEPS_ESTEIRA).map(([value, label]) => ({ value, label }))} />
-      <Campo label="Esteira (procedimento)" value={f.modelo_id} onChange={v => set('modelo_id', v)} options={modelos.map(m => ({ value: m.id, label: `${m.nome} (${DEPS_ESTEIRA[m.departamento] || m.departamento})` }))} ajuda="Escolhida pelo departamento. Dá para trocar e editar as esteiras em Ajustes > Esteiras." />
+      <div style={{ fontSize: 12, color: '#6b7280', margin: '-6px 0 14px' }}>Os passos de cada tipo se ajustam em Ajustes &gt; Esteiras.</div>
       <Campo label="Título" value={f.titulo} onChange={v => set('titulo', v)} placeholder={item?.nome || 'Ex.: Vestido de madrinha azul'} />
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         <Campo label="Data do evento" type="date" value={f.data_evento} onChange={v => set('data_evento', v)} />
