@@ -72,6 +72,20 @@ const FORM_VAZIO = { nome: '', telefone: '', email: '', instagram: '', endereco:
 const OS_VAZIA = { descricao: '', data_evento: '', servico: '', ocasiao: '', data_entrega_prevista: '', valor_total: '', etapaInicial: 'atendimento' };
 const PECAS = ['Vestido de festa', 'Vestido de madrinha', 'Vestido de noiva', 'Vestido de formatura', 'Conjunto / alfaiataria', 'Saia e blusa', 'Macacão', 'Outro'].map(v => ({ value: v, label: v }));
 
+const soDig = (s) => String(s || '').replace(/\D/g, '');
+// Cadastro pronto para nota fiscal/etiqueta: documento + endereço estruturado (padrão NF-e/Bling).
+export const faltasFiscais = (c) => {
+  const f = [];
+  const doc = soDig(c.tipo_pessoa === 'J' ? c.cnpj || c.cpf : c.cpf);
+  if (!(doc.length === 11 || doc.length === 14)) f.push(c.tipo_pessoa === 'J' ? 'CNPJ' : 'CPF');
+  if (soDig(c.cep).length !== 8) f.push('CEP');
+  if (!c.logradouro) f.push('rua');
+  if (!c.numero) f.push('número');
+  if (!c.bairro) f.push('bairro');
+  if (!c.cidade) f.push('cidade');
+  if (!c.uf) f.push('UF');
+  return f;
+};
 function msgErro(error) {
   if (!error) return '';
   if (erroDeSchema(error)) return 'O banco ainda não tem as colunas novas. Aplique a migração 20261102000000 no Supabase e tente de novo. (' + error.message + ')';
@@ -83,6 +97,7 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
   const [quizAberto, setQuizAberto] = useState(null);
   const [checklistAberto, setChecklistAberto] = useState(null);
   const [busca, setBusca] = useState('');
+  const [visao, setVisao] = useState('lista');
   const [sel, setSel] = useState(null);
   const [editando, setEditando] = useState(false);
   const [form, setForm] = useState({});
@@ -101,7 +116,7 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
   const [excluindo, setExcluindo] = useState(null); // null | { carregando } | { impedem: [...] } | { ok: true }
 
   const termo = busca.trim().toLowerCase(); const termoDig = termo.replace(/\D/g, '');
-  const filtrados = clientes.filter(c => !termo || (c.nome || '').toLowerCase().includes(termo) || (termoDig.length >= 3 && (c.telefone || '').replace(/\D/g, '').includes(termoDig))
+  const filtrados = clientes.filter(c => !termo || (c.nome || '').toLowerCase().includes(termo) || (c.codigo || '').toLowerCase().includes(termo) || (termoDig.length >= 5 && soDig(c.cpf || c.cnpj).includes(termoDig)) || (termoDig.length >= 3 && (c.telefone || '').replace(/\D/g, '').includes(termoDig))
     || (c.email || '').toLowerCase().includes(termo) || (c.instagram || '').toLowerCase().includes(termo.replace(/^@/, '')));
 
   const abrirFicha = (c) => { setSel(c); setForm({ ...c }); setEditando(false); setAba('dados'); setErro(''); setAviso(''); setMostrarFormOS(false); setExcluindo(null); };
@@ -201,15 +216,46 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
       </div>
 
       {!sel && aviso && <Aviso tipo="ok">{aviso}</Aviso>}
-      <div style={{ marginBottom: 16 }}>
-        <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por nome, telefone, e-mail ou Instagram..." style={{ width: '100%', maxWidth: 400, padding: '10px 14px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14 }} />
+      <div style={{ marginBottom: 16, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 4 }}>
+          {[['lista', 'Lista'], ['codigos', 'Por código'], ['fiscal', 'Dados para nota']].map(([k, r]) => <button key={k} type="button" onClick={() => setVisao(k)} style={{ border: '1px solid ' + (visao === k ? '#111' : '#d1d5db'), background: visao === k ? '#111' : '#fff', color: visao === k ? '#c4a45a' : '#374151', borderRadius: 16, padding: '6px 12px', fontSize: 13, cursor: 'pointer' }}>{r}</button>)}
+        </div>
+        <input value={busca} onChange={e => setBusca(e.target.value)}  placeholder="Buscar por nome, código, CPF, telefone, e-mail ou Instagram..." style={{ width: '100%', maxWidth: 400, padding: '10px 14px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14 }} />
       </div>
 
-      <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
+      {visao !== 'lista' && <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, overflow: 'auto', background: '#fff' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <thead><tr style={{ background: '#111' }}>{(visao === 'codigos' ? ['Código', 'Nome', 'Telefone', 'E-mail', 'Origem'] : ['Código', 'Nome', 'Tipo', 'CPF / CNPJ', 'Cidade / UF', 'CEP', 'Pronto para nota']).map(h => <th key={h} style={{ padding: '10px 12px', textAlign: 'left', color: '#c4a45a', fontWeight: 600 }}>{h}</th>)}</tr></thead>
+          <tbody>
+            {[...filtrados].sort((a, b) => (a.codigo || 'ZZZ').localeCompare(b.codigo || 'ZZZ')).map(c => {
+              const faltas = faltasFiscais(c);
+              return (
+                <tr key={c.id} onClick={() => abrirFicha(c)} style={{ borderBottom: '1px solid #f3f4f6', cursor: 'pointer' }}>
+                  <td style={{ padding: '8px 12px', fontFamily: 'monospace' }}>{c.codigo || '—'}</td>
+                  <td style={{ padding: '8px 12px', fontWeight: 600 }}>{c.nome}</td>
+                  {visao === 'codigos' ? <>
+                    <td style={{ padding: '8px 12px' }}>{c.telefone || '—'}</td>
+                    <td style={{ padding: '8px 12px' }}>{c.email || '—'}</td>
+                    <td style={{ padding: '8px 12px' }}>{c.origem || '—'}</td>
+                  </> : <>
+                    <td style={{ padding: '8px 12px' }}>{c.tipo_pessoa === 'J' ? 'Jurídica' : c.tipo_pessoa === 'E' ? 'Estrangeira' : 'Física'}</td>
+                    <td style={{ padding: '8px 12px' }}>{(c.tipo_pessoa === 'J' ? c.cnpj || c.cpf : c.cpf) || '—'}</td>
+                    <td style={{ padding: '8px 12px' }}>{c.cidade ? `${c.cidade}${c.uf ? ' / ' + c.uf : ''}` : '—'}</td>
+                    <td style={{ padding: '8px 12px' }}>{c.cep || '—'}</td>
+                    <td style={{ padding: '8px 12px', color: faltas.length ? '#b45309' : '#15803d' }}>{faltas.length ? 'Falta: ' + faltas.join(', ') : 'Sim'}</td>
+                  </>}
+                </tr>);
+            })}
+            {filtrados.length === 0 && <tr><td colSpan={7} style={{ padding: 24, textAlign: 'center', color: '#9ca3af' }}>Nenhuma cliente encontrada.</td></tr>}
+          </tbody>
+        </table>
+      </div>}
+
+      {visao === 'lista' && <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: '#111' }}>
-              {['Nome', 'Telefone', 'Instagram', 'Biotipo', 'Colorimetria', 'OS ativas', 'Ações'].map(h => <th key={h} style={{ padding: '12px 16px', textAlign: 'left', color: '#c4a45a', fontWeight: 600, fontSize: 13 }}>{h}</th>)}
+              {['Código', 'Nome', 'Telefone', 'Instagram', 'Biotipo', 'Colorimetria', 'OS ativas', 'Ações'].map(h => <th key={h} style={{ padding: '12px 16px', textAlign: 'left', color: '#c4a45a', fontWeight: 600, fontSize: 13 }}>{h}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -217,6 +263,7 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
               const ativas = os.filter(o => o.cliente_id === c.id && o.status_idx < TOTAL_ETAPAS);
               return (
                 <tr key={c.id} style={{ borderBottom: '1px solid #f3f4f6', background: i % 2 === 0 ? '#fff' : '#fafafa' }}>
+                  <td style={{ padding: '12px 16px', fontSize: 12, fontFamily: 'monospace', color: '#6b7280' }}>{c.codigo || '—'}</td>
                   <td style={{ padding: '12px 16px', fontWeight: 600 }}>{c.nome}</td>
                   <td style={{ padding: '12px 16px', fontSize: 14, color: '#6b7280' }}>{c.telefone || '—'}</td>
                   <td style={{ padding: '12px 16px', fontSize: 14 }}>{linkInstagram(c.instagram) ? <a href={linkInstagram(c.instagram)} target="_blank" rel="noopener noreferrer" style={{ color: '#111' }}>@{usuarioInstagram(c.instagram)}</a> : (c.instagram || '—')}</td>
@@ -227,10 +274,10 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
                 </tr>
               );
             })}
-            {filtrados.length === 0 && <tr><td colSpan={7} style={{ padding: 32, textAlign: 'center', color: '#9ca3af' }}>{clientes.length === 0 ? 'Nenhuma cliente cadastrada ainda. Use "Nova cliente" para começar.' : 'Nenhuma cliente encontrada.'}</td></tr>}
+            {filtrados.length === 0 && <tr><td colSpan={8} style={{ padding: 32, textAlign: 'center', color: '#9ca3af' }}>{clientes.length === 0 ? 'Nenhuma cliente cadastrada ainda. Use "Nova cliente" para começar.' : 'Nenhuma cliente encontrada.'}</td></tr>}
           </tbody>
         </table>
-      </div>
+      </div>}
 
       {/* ── Nova cliente ── */}
       <Drawer open={novoAberto} onClose={() => setNovoAberto(false)} title="Nova cliente" width={520}>
@@ -301,7 +348,41 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
                   <Campo label="E-mail" value={f('email')} onChange={set('email')} readonly={ro} type="email" />
                   <Campo label="Instagram" value={f('instagram')} onChange={set('instagram')} readonly={ro} placeholder="@usuario ou link do perfil" />
                   <InstagramLink valor={f('instagram')} />
-                  <Campo label="Endereço" value={f('endereco')} onChange={set('endereco')} readonly={ro} type="textarea" rows={2} placeholder="Rua, número, bairro, cidade, CEP" />
+                  <Campo label="Endereço (texto livre, antigo)" value={f('endereco')} onChange={set('endereco')} readonly={ro} type="textarea" rows={2} placeholder="Use os campos de nota fiscal abaixo" />
+                  <div style={secao}>Nota fiscal e etiqueta {(() => { const fl = faltasFiscais(editando ? form : sel); return <span style={{ color: fl.length ? '#b45309' : '#15803d', textTransform: 'none', letterSpacing: 0, fontWeight: 600 }}>· {fl.length ? 'falta ' + fl.join(', ') : 'completo'}</span>; })()}</div>
+                  <div style={{ fontSize: 12, color: '#6b7280', margin: '-4px 0 10px' }}>Código {sel.codigo || '—'} (gerado sozinho)</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <Campo label="Tipo de pessoa" value={ro ? ({ F: 'Física', J: 'Jurídica', E: 'Estrangeira' }[sel.tipo_pessoa] || 'Física') : (form.tipo_pessoa || 'F')} onChange={set('tipo_pessoa')} readonly={ro} options={[{ value: 'F', label: 'Física' }, { value: 'J', label: 'Jurídica' }, { value: 'E', label: 'Estrangeira' }]} />
+                    <Campo label="Contribuinte ICMS" value={ro ? ({ 1: 'Contribuinte', 2: 'Isento', 9: 'Não contribuinte' }[sel.contribuinte_icms] || 'Não contribuinte') : (form.contribuinte_icms || '9')} onChange={set('contribuinte_icms')} readonly={ro} options={[{ value: '9', label: 'Não contribuinte' }, { value: '1', label: 'Contribuinte' }, { value: '2', label: 'Isento' }]} />
+                  </div>
+                  {(editando ? form.tipo_pessoa : sel.tipo_pessoa) === 'J' && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <Campo label="Razão social" value={f('razao_social')} onChange={set('razao_social')} readonly={ro} />
+                    <Campo label="CNPJ" value={f('cnpj')} onChange={set('cnpj')} readonly={ro} />
+                    <Campo label="Inscrição estadual" value={f('ie')} onChange={set('ie')} readonly={ro} />
+                  </div>}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <Campo label="RG" value={f('rg')} onChange={set('rg')} readonly={ro} />
+                    <div>
+                      <Campo label="CEP" value={f('cep')} onChange={set('cep')} readonly={ro} placeholder="00000-000" />
+                      {!ro && soDig(form.cep).length === 8 && <button type="button" onClick={async () => {
+                        try {
+                          const r = await fetch(`https://viacep.com.br/ws/${soDig(form.cep)}/json/`); const j = await r.json();
+                          if (j.erro) { setErro('CEP não encontrado.'); return; }
+                          setForm(p => ({ ...p, logradouro: p.logradouro || j.logradouro, bairro: p.bairro || j.bairro, cidade: j.localidade, uf: j.uf, codigo_ibge: j.ibge }));
+                        } catch { setErro('Não consegui buscar o CEP agora. Preencha à mão.'); }
+                      }} style={{ marginTop: -8, marginBottom: 10, border: 'none', background: 'none', color: '#9a7a2c', textDecoration: 'underline', cursor: 'pointer', fontSize: 12, padding: 0 }}>Preencher endereço pelo CEP</button>}
+                    </div>
+                  </div>
+                  <Campo label="Rua / logradouro" value={f('logradouro')} onChange={set('logradouro')} readonly={ro} />
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 10 }}>
+                    <Campo label="Número" value={f('numero')} onChange={set('numero')} readonly={ro} />
+                    <Campo label="Complemento" value={f('complemento')} onChange={set('complemento')} readonly={ro} />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 1fr', gap: 10 }}>
+                    <Campo label="Bairro" value={f('bairro')} onChange={set('bairro')} readonly={ro} />
+                    <Campo label="Cidade" value={f('cidade')} onChange={set('cidade')} readonly={ro} />
+                    <Campo label="UF" value={f('uf')} onChange={v => set('uf')(v.toUpperCase().slice(0, 2))} readonly={ro} />
+                  </div>
                   <Campo label="Como chegou até nós" value={ro ? rotuloDe(OPCOES_ORIGEM, sel.origem) : form.origem} onChange={set('origem')} readonly={ro} options={comAtual(OPCOES_ORIGEM, form.origem)} />
                   <div style={secao}>Perfil de estilo</div>
                   <Campo label="Biotipo" value={ro ? rotuloDe(OPCOES_BIOTIPO, sel.biotipo) : form.biotipo} onChange={set('biotipo')} readonly={ro} options={comAtual(OPCOES_BIOTIPO, form.biotipo)} />
