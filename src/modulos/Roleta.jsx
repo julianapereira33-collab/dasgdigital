@@ -4,8 +4,9 @@ import RoletaConfig from './RoletaConfig.jsx';
 
 // Roleta de atalhos no canto inferior direito. Só abre ao passar o mouse (ou tocar) no ícone.
 // A rolagem do mouse (ou as setas) gira a roleta; a engrenagem personaliza os atalhos de cada login.
+const RAPIDOS = { nova_nota: ['nota', 'Nova nota'], novo_lembrete: ['tarefa', 'Nova tarefa'], novo_agendamento: ['evento', 'Novo evento'] };
 const NOMES = { central: 'WhatsApp', produtos: 'Produtos', atendimento: 'Atendimento', agenda: 'Agenda', notas: 'Notas', clientes: 'Cadastro', os: 'Ordem de Serviço', ia: 'Dúvidas (IA)' };
-const PADRAO = ['central', 'agenda', 'notas', 'clientes', 'os', 'orcamentos', 'ia', 'atendimento', 'consultoria', 'provas', 'pedidosvenda', 'compras'];
+const PADRAO = ['nova_nota', 'novo_lembrete', 'novo_agendamento', 'central', 'agenda', 'notas', 'atendimentos', 'clientes', 'os', 'orcamentos', 'ia', 'atendimento', 'consultoria', 'provas', 'pedidosvenda', 'compras'];
 const VISIVEIS = 7;
 // Cartela de beges (como na colorimetria): uma fatia por atalho, do mais claro ao mais escuro.
 const BEGES = ['#f6efe4', '#efe3d1', '#e8d7bd', '#e0caa9', '#d7bd96', '#cdae84', '#c29f73'];
@@ -21,13 +22,14 @@ const posicao = (r, i) => { const a = (i + 0.5) * FATIA; return { x: CENTRO + r 
 // o botão é uma miniatura da mesma cartela
 const CARTELA = `conic-gradient(${BEGES.map((c, i) => `${c} ${i * 360 / BEGES.length}deg ${(i + 1) * 360 / BEGES.length}deg`).join(', ')})`;
 
-export default function Roleta({ pagina, onNavegar, onDuvidas, funcoes, salvos, onSalvar }) {
-  const opcoes = [...funcoes.map(f => ({ id: f.id, nome: NOMES[f.id] || f.label })), { id: 'ia', nome: NOMES.ia }];
+export default function Roleta({ pagina, onNavegar, onDuvidas, onRapido, funcoes, salvos, onSalvar }) {
+  const opcoes = [...(onRapido ? Object.entries(RAPIDOS).map(([id, [, nome]]) => ({ id, nome })) : []), ...funcoes.map(f => ({ id: f.id, nome: NOMES[f.id] || f.label })), { id: 'ia', nome: NOMES.ia }];
   const existe = (id) => opcoes.some(o => o.id === id);
   const padrao = PADRAO.filter(existe);
   const [gravado, setGravado] = useState(null);
   const meus = (gravado || salvos || []).filter(existe);
-  const lista = meus.length ? meus : padrao;
+  // nota, lembrete e agendamento sempre na roleta (pedido da Ju em 07/12), mesmo em roletas já personalizadas
+  const lista = meus.length ? [...Object.keys(RAPIDOS).filter(id => onRapido && !meus.includes(id)), ...meus] : padrao;
   const [volta, setVolta] = useState(0);
   const [configurando, setConfigurando] = useState(false);
   const gira = lista.length > VISIVEIS;
@@ -63,7 +65,7 @@ export default function Roleta({ pagina, onNavegar, onDuvidas, funcoes, salvos, 
     el.addEventListener('wheel', rolar, { passive: false });
     return () => el.removeEventListener('wheel', rolar);
   }, [aberta, gira, lista.length]);
-  const escolher = (id) => { fechar(); if (id === 'ia') onDuvidas(); else onNavegar(id); };
+  const escolher = (id) => { fechar(); if (id === 'ia') onDuvidas(); else if (RAPIDOS[id]) onRapido?.(RAPIDOS[id][0]); else onNavegar(id); };
   const nomeFoco = visiveis.find(a => a.id === foco)?.nome;
   const salvar = async (ids) => { await onSalvar(ids); setGravado(ids); setVolta(0); };
   const controle = (graus, nome, simbolo, acao) => {

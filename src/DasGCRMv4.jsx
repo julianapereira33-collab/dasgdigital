@@ -18,6 +18,11 @@ import CriacaoOS from './modulos/Criacao.jsx';
 import Mural from './modulos/Mural.jsx';
 import MenuTopo from './modulos/MenuTopo.jsx';
 import Hoje from './modulos/Hoje.jsx';
+import Atendimentos from './modulos/Atendimentos.jsx';
+import EsteirasConfig from './modulos/EsteirasConfig.jsx';
+import LinksVenda from './modulos/LinksVenda.jsx';
+import AcoesRapidas from './modulos/AcoesRapidas.jsx';
+import Roleta from './modulos/Roleta.jsx';
 import { Vouchers, Parceiras, VendasAfiliadas } from './modulos/Parcerias.jsx';
 import Financeiro from './modulos/Financeiro.jsx';
 import FichasTecnicas from './modulos/FichasTecnicas.jsx';
@@ -973,6 +978,11 @@ export default function DasGCRM() {
   const [osFocoId, setOsFocoId] = useState('');
   const abrirOS = (id) => { setOsFocoId(id); setPagina('os'); };
   const [foco, setFoco] = useState({ clienteId: '', tick: 0 });
+  const [rapido, setRapido] = useState({ tipo: null, inicial: {} });
+  const abrirRapido = (tipo, inicial = {}) => setRapido({ tipo, inicial });
+  const [focoAt, setFocoAt] = useState({ id: null, tick: 0, novo: 0 });
+  const abrirAtendimento = (id) => { setFocoAt(f => ({ ...f, id, tick: f.tick + 1 })); setPagina('atendimentos'); };
+  const navegar = (pg, opcoes) => { if (pg === 'atendimentos' && opcoes?.novo) setFocoAt(f => ({ ...f, novo: f.novo + 1 })); setPagina(pg); };
   const abrirCom = (pagina, clienteId) => { setFoco(f => ({ clienteId, tick: f.tick + 1 })); setPagina(pagina); };
   const [chatAberto, setChatAberto] = useState(false);
   const [clientes, setClientes] = useState([]);
@@ -1220,11 +1230,14 @@ export default function DasGCRM() {
 
   const nav = [
     { id: 'hoje', label: 'Hoje' },
+    { id: 'atendimentos', label: 'Atendimentos' },
+    { id: 'links', label: 'Links para enviar' },
+    { id: 'esteiras', label: 'Esteiras' },
     { id: 'central', label: 'Conversas', dot: conversas.filter(c => c.nao_lidas > 0).length },
     { id: 'dashboard', label: 'Mapa geral' },
     { id: 'agenda', label: 'Agenda' },
     { id: 'fluxo', label: 'Fluxo de Atendimento' },
-    { id: 'atendimento', label: 'Atendimento', dot: quizEnvios.filter(q => q.status === 'respondido' && Date.now() - new Date(q.respondido_em).getTime() < 3 * 86400000).length },
+    { id: 'atendimento', label: 'Questionários', dot: quizEnvios.filter(q => q.status === 'respondido' && Date.now() - new Date(q.respondido_em).getTime() < 3 * 86400000).length },
     { id: 'clientes', label: 'Clientes' },
     { id: 'infoprodutos', label: 'Digitais (Cakto)' },
     { id: 'cadastros', label: 'Usuários e departamentos' },
@@ -1255,13 +1268,14 @@ export default function DasGCRM() {
   // Fora do menu, mas ainda no código: Fluxo de Atendimento, Processos, Central de Marketing e Feedback.
   const GRUPOS = [
     { titulo: 'Hoje', ids: ['hoje', 'agenda', 'notas'] },
-    { titulo: 'Conversas', ids: ['central'] },
+    { titulo: 'Conversas', ids: ['central', 'links'] },
+    { titulo: 'Atendimentos', ids: ['atendimentos'] },
     { titulo: 'Clientes', ids: ['clientes'] },
     { titulo: 'Vendas', ids: ['orcamentos', 'pedidosvenda', 'infoprodutos', 'vouchers', 'parceiras', 'afiliadas'] },
     { titulo: 'Ateliê', ids: ['os', 'atendimento', 'consultoria', 'criacao', 'fichas', 'provas', 'compras'] },
     { titulo: 'Financeiro', ids: ['financeiro', 'relatorios', 'dashboard'] },
     { titulo: 'Cadastros', canto: true, ids: ['produtos', 'tecidos', 'servicos'] },
-    { titulo: 'Ajustes', canto: true, ids: ['cadastros', 'logins', 'integracoes'] },
+    { titulo: 'Ajustes', canto: true, ids: ['esteiras', 'cadastros', 'logins', 'integracoes'] },
   ].map(g => ({ ...g, itens: g.ids.map(id => nav.find(n => n.id === id)).filter(Boolean) }));
 
   const renderPagina = () => {
@@ -1269,7 +1283,10 @@ export default function DasGCRM() {
       case 'central': return <Central abaInicial={abaCentral} onAbriu={() => setAbaCentral(null)} conversas={conversas} leads={leads} agenda={agenda} tarefas={tarefas} clientes={clientes} os={os} quizEnvios={quizEnvios}
         servicos={MOCK_SERVICOS} respostas={respostas} conhecimento={conhecimento} canais={canais} promptPrincipal={promptPrincipal}
         bancoPendente={bancoPendente} onRecarregar={recarregar} onNavegar={setPagina} />;
-      case 'hoje': return <Hoje conversas={conversas} agenda={agenda} tarefas={tarefas} os={os} clientes={clientes} quizEnvios={quizEnvios} onNavegar={setPagina} onAbrirOS={abrirOS} />;
+      case 'hoje': return <Hoje email={session.user.email} conversas={conversas} agenda={agenda} tarefas={tarefas} os={os} clientes={clientes} quizEnvios={quizEnvios} onNavegar={navegar} onAbrirOS={abrirOS} onAbrirAtendimento={abrirAtendimento} onRapido={abrirRapido} />;
+      case 'atendimentos': return <Atendimentos clientes={clientes} os={os} onRecarregar={recarregar} onNavegar={setPagina} onAbrirOS={abrirOS} onRapido={abrirRapido} focoId={focoAt.id} focoTick={focoAt.tick} novoTick={focoAt.novo} />;
+      case 'esteiras': return <EsteirasConfig />;
+      case 'links': return <LinksVenda />;
       case 'vouchers': return <Vouchers />;
       case 'parceiras': return <Parceiras />;
       case 'afiliadas': return <VendasAfiliadas />;
@@ -1277,8 +1294,8 @@ export default function DasGCRM() {
         onAprovar={aprovarProduto} onRefazerFotos={refazerFotosProduto} onSalvarProduto={salvarProduto}
         onSalvarVariante={salvarVariante} onRemoverVariante={removerVariante} onEscolherMosaico={escolherMosaico} />;
       case 'dashboard': return <Painel onRecarregar={recarregar} os={os} clientes={clientes} leads={leads} agenda={agenda} provas={provas} quizEnvios={quizEnvios} tarefas={tarefas} produtos={produtos} onNavegar={setPagina} onAbrirOS={abrirOS} />;
-      case 'agenda': return <AgendaTarefas agenda={agenda} tarefas={tarefas} clientes={clientes} os={os} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={setPagina} />;
-      case 'notas': return <Mural tarefas={tarefas} colaboradores={colaboradores} clientes={clientes} onRecarregar={recarregar} onNavegar={setPagina} />;
+      case 'agenda': return <AgendaTarefas agenda={agenda} tarefas={tarefas} clientes={clientes} os={os} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={setPagina} email={session.user.email} colaboradores={colaboradores} />;
+      case 'notas': return <Mural tarefas={tarefas} colaboradores={colaboradores} clientes={clientes} onRecarregar={recarregar} onNavegar={setPagina} email={session.user.email} />;
       case 'servicos': return <Servicos />;
       case 'logins': return <Logins email={session.user.email} onNavegar={setPagina} />;
       case 'integracoes': return <Integracoes onAbrirCentral={(aba) => { setAbaCentral(aba); setPagina('central'); }} />;
@@ -1301,7 +1318,7 @@ export default function DasGCRM() {
       case 'marketing': return <Marketing os={os} clientes={clientes} />;
       case 'feedback': return <FeedbackMod feedbacks={feedbacks} clientes={clientes} os={os} />;
       case 'relatorios': return <Relatorios os={os} clientes={clientes} />;
-      default: return <Hoje conversas={conversas} agenda={agenda} tarefas={tarefas} os={os} clientes={clientes} quizEnvios={quizEnvios} onNavegar={setPagina} onAbrirOS={abrirOS} />;
+      default: return <Hoje email={session.user.email} conversas={conversas} agenda={agenda} tarefas={tarefas} os={os} clientes={clientes} quizEnvios={quizEnvios} onNavegar={navegar} onAbrirOS={abrirOS} onAbrirAtendimento={abrirAtendimento} onRapido={abrirRapido} />;
     }
   };
 
@@ -1321,6 +1338,9 @@ export default function DasGCRM() {
           {renderPagina()}
         </main>
       </div>
+      <Roleta pagina={pagina} onNavegar={setPagina} onDuvidas={() => setChatAberto(true)} onRapido={abrirRapido} funcoes={nav} salvos={session.user.user_metadata?.roleta}
+        onSalvar={async (ids) => { const { error } = await supabase.auth.updateUser({ data: { roleta: ids } }); if (error) throw error; }} />
+      <AcoesRapidas tipo={rapido.tipo} inicial={rapido.inicial} clientes={clientes} os={os} colaboradores={colaboradores} email={session.user.email} onFechar={() => setRapido({ tipo: null, inicial: {} })} onSalvo={() => recarregar()} />
       <AssistenteChat aberto={chatAberto} onFechar={() => setChatAberto(false)} contexto={`Tela atual do CRM: ${(nav.find(n => n.id === pagina) || {}).label || pagina}. ${os.filter(o => o.status_idx < TOTAL_ETAPAS).length} OS abertas, ${clientes.length} clientes.`} />
     </>
   );
