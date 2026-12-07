@@ -8,6 +8,8 @@ import FichaPreco from './FichaPreco.jsx';
 import { calcular } from './precoPeca.js';
 import Arquivos from './Arquivos.jsx';
 import PlanilhaMateriais from './PlanilhaMateriais.jsx';
+import PlanilhaPecas from './PlanilhaPecas.jsx';
+import { calcOrcamento, novaPeca } from './precoPlanilha.js';
 import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Campo, Aviso, fmtDate, erroDeSchema } from './ui.jsx';
 
 // Orçamento = ficha de formação de preço: materiais + mão de obra + terceiros + custos do ateliê + taxas + lucro.
@@ -24,6 +26,7 @@ function textoWhats(o, cli, osSel, c) {
   const par = n(o.parcelas) > 1 ? `ou em até ${o.parcelas}x de ${brl(c.precoFinal / n(o.parcelas))} no cartão` : 'no cartão';
   return `Olá, ${nome}! 💛 Segue o orçamento do seu look${osSel?.data_evento ? ' para ' + fmtDate(osSel.data_evento) : ''}:\n\n` +
     (o.descricao ? `${o.descricao}\n\n` : '') +
+    ((o.ficha?.pecas || []).length > 1 ? o.ficha.pecas.map((p, i) => `• ${p.descricao || 'Peça ' + (i + 1)}: ${brl(c.porPeca?.[i]?.preco)}`).join('\n') + '\n\n' : '') +
     `💰 Valor: ${brl(c.precoFinal)} ${par}\n💵 À vista no Pix/dinheiro: ${brl(c.precoDinheiro)}\n` +
     (o.validade ? `\nOrçamento válido até ${fmtDate(o.validade)}.\n` : '') +
     `\nPara aprovar, é só me responder aqui. Assim que confirmar, já reservamos seus tecidos e agendamos as medidas. ✨`;
@@ -67,7 +70,9 @@ export default function Orcamentos({ os, clientes, onRecarregar, osFixoId = '', 
   useEffect(() => { setOrc(null); setErro(''); setAviso(''); setAba(abaInicial === 'materiais' ? 'planilha' : abaInicial); carregarMateriais(); carregarLista(); carregarFin(); }, [osId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const custoMateriais = materiais.reduce((s, m) => s + custoMaterial(m), 0);
-  const calc = orc ? calcular(orc, custoMateriais) : null;
+  const usaPecas = Array.isArray(orc?.ficha?.pecas);
+  const calcDe = (o) => Array.isArray(o?.ficha?.pecas) ? calcOrcamento(o) : calcular(o, custoMateriais);
+  const calc = orc ? calcDe(orc) : null;
   const set = (k, v) => setOrc(o => ({ ...o, [k]: v }));
   const aprovado = !!orc?.aprovado_em;
 
@@ -76,7 +81,7 @@ export default function Orcamentos({ os, clientes, onRecarregar, osFixoId = '', 
     const ult = data?.[0], padrao = {};
     // repete do último orçamento o que costuma ser igual em todas as peças
     if (ult) for (const k of ['valor_hora', 'taxa_cartao_pct', 'nota_pct', 'desconto_dinheiro_pct', 'margem_lucro_pct', 'parcelas']) if (ult[k] != null) padrao[k] = ult[k];
-    const ficha = {};
+    const ficha = { pecas: [novaPeca('festa', 1)] };
     for (const k of ['perda_pct', 'custo_fixo_mensal', 'horas_mes', 'margem_sobre', 'comissao_pct', 'embalagem']) if (ult?.ficha?.[k] != null) ficha[k] = ult.ficha[k];
     setOrc({ ...VAZIO, ...padrao, ficha, id: null, ordem_servico_id: avulso ? null : osId, cliente_id: avulso ? null : osSel.cliente_id, cliente_nome: '', status: 'rascunho', numero: avulso ? `ORC-${new Date().getFullYear()}-${String(lista.length + 1).padStart(3, '0')}` : `${osSel.numero || 'OS'}-${lista.length + 1}` });
     setAviso(''); setErro('');
@@ -84,13 +89,13 @@ export default function Orcamentos({ os, clientes, onRecarregar, osFixoId = '', 
 
   async function salvar() {
     setOcupado(true); setErro(''); setAviso('');
-    const c = calcular(orc, custoMateriais);
+    const c = calcDe(orc);
     const linha = {
       ordem_servico_id: avulso ? null : osId, cliente_id: avulso ? (orc.cliente_id || null) : osSel.cliente_id, cliente_nome: orc.cliente_nome || null, numero: orc.numero, descricao: orc.descricao || null,
       valor_hora: n(orc.valor_hora), horas_molde: n(orc.horas_molde), horas_corte: n(orc.horas_corte), horas_montagem: n(orc.horas_montagem), horas_provas: n(orc.horas_provas),
       outros_custos: n(orc.outros_custos), ficha: orc.ficha || {}, taxa_cartao_pct: n(orc.taxa_cartao_pct), nota_pct: n(orc.nota_pct), desconto_dinheiro_pct: n(orc.desconto_dinheiro_pct),
       margem_lucro_pct: n(orc.margem_lucro_pct), parcelas: Math.max(1, n(orc.parcelas)),
-      custo_materiais: custoMateriais + c.perda, custo_mao_de_obra: c.maoDeObra, custo_total: c.custoTotal, preco_final: c.precoFinal, preco_dinheiro: c.precoDinheiro, lucro_estimado: c.lucro,
+      custo_materiais: usaPecas ? c.materiais : custoMateriais + c.perda, custo_mao_de_obra: c.maoDeObra, custo_total: c.custoTotal, preco_final: c.precoFinal, preco_dinheiro: c.precoDinheiro, lucro_estimado: c.lucro,
       valor: c.precoFinal, texto_whatsapp: orc.texto_whatsapp || null, validade: orc.validade || null, status: orc.status || 'rascunho', updated_at: new Date().toISOString(),
     };
     const { data, error } = orc.id ? await supabase.from('orcamentos').update(linha).eq('id', orc.id).select().single() : await supabase.from('orcamentos').insert(linha).select().single();
@@ -99,6 +104,14 @@ export default function Orcamentos({ os, clientes, onRecarregar, osFixoId = '', 
     setOrc(data); setAviso('Orçamento salvo.'); await carregarLista();
     return data;
   }
+
+  const botoes = orc && calc && (
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <BtnPrimary disabled={ocupado || aprovado || calc.invalido} onClick={salvar}>{ocupado ? 'Salvando...' : 'Salvar'}</BtnPrimary>
+      {aprovado && <Badge label={'Aprovado em ' + fmtDate(orc.aprovado_em)} color="#16a34a" />}
+      {aprovado && <BtnSecondary disabled={ocupado} onClick={virarVenda}>Transformar em pedido de venda</BtnSecondary>}
+    </div>
+  );
 
   function gerarTexto() { set('texto_whatsapp', textoWhats(orc, cli, osSel, calc)); }
 
@@ -201,7 +214,7 @@ export default function Orcamentos({ os, clientes, onRecarregar, osFixoId = '', 
               <Campo label="Cliente cadastrada (opcional)" value={orc.cliente_id || ''} onChange={v => set('cliente_id', v || null)} options={clientes.map(c => ({ value: c.id, label: c.nome }))} />
               {orc.id && <Campo label="Vincular a uma OS" value="" onChange={vincularOS} options={ativas.map(o => ({ value: o.id, label: `${o.numero || 'OS'} — ${clientes.find(c => c.id === o.cliente_id)?.nome || ''}` }))} />}
             </div>
-            {!orc.id && <div style={{ fontSize: 12, color: '#6b7280' }}>Salve uma vez para poder lançar os tecidos e materiais.</div>}
+            {!orc.id && !usaPecas && <div style={{ fontSize: 12, color: '#6b7280' }}>Salve uma vez para poder lançar os tecidos e materiais.</div>}
           </Card>}
           <TabBar active={aba} onChange={setAba} tabs={[{ id: 'planilha', label: 'Formação de preço' }, { id: 'whatsapp', label: 'Texto e envio' }, ...(avulso ? [] : [{ id: 'financeiro', label: 'Recebimentos e comprovantes' }])]} />
           {aba === 'financeiro' && (
@@ -221,14 +234,16 @@ export default function Orcamentos({ os, clientes, onRecarregar, osFixoId = '', 
           )}
           {(aba === 'planilha' || aba === 'whatsapp') && !orc && <Card style={{ textAlign: 'center', color: '#9ca3af', padding: 30 }}>Clique em "Novo orçamento" ou escolha um existente.</Card>}
           {aba === 'planilha' && orc && calc && (
-            <div style={{ maxWidth: 1000 }}>
-              <FichaPreco orc={orc} set={set} calc={calc} bloqueada={aprovado} materiais={avulso && !orc.id ? <div style={{ color: '#9ca3af', fontSize: 13 }}>Salve o orçamento para lançar os materiais.</div> : <PlanilhaMateriais osId={avulso ? null : osId} orcamentoId={avulso ? orc.id : null} materiais={materiais} setMateriais={setMateriais} onMudou={carregarMateriais} bloqueada={aprovado} />}>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <BtnPrimary disabled={ocupado || aprovado || calc.invalido} onClick={salvar}>{ocupado ? 'Salvando...' : 'Salvar'}</BtnPrimary>
-                  {aprovado && <Badge label={'Aprovado em ' + fmtDate(orc.aprovado_em)} color="#16a34a" />}
-                  {aprovado && <BtnSecondary disabled={ocupado} onClick={virarVenda}>Transformar em pedido de venda</BtnSecondary>}
-                </div>
-              </FichaPreco>
+            <div style={{ maxWidth: 1100 }}>
+              {usaPecas ? <>
+                <PlanilhaPecas orc={orc} set={set} bloqueada={aprovado} />
+                {botoes}
+              </> : <>
+                {!aprovado && <Aviso tipo="info">Este orçamento usa a planilha antiga. <button type="button" onClick={() => set('ficha', { ...(orc.ficha || {}), pecas: [novaPeca('festa', 1)] })} style={{ border: 'none', background: 'none', color: '#9a7a2c', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>Passar para a planilha nova (moda festa / casual)</button></Aviso>}
+                <FichaPreco orc={orc} set={set} calc={calc} bloqueada={aprovado} materiais={avulso && !orc.id ? <div style={{ color: '#9ca3af', fontSize: 13 }}>Salve o orçamento para lançar os materiais.</div> : <PlanilhaMateriais osId={avulso ? null : osId} orcamentoId={avulso ? orc.id : null} materiais={materiais} setMateriais={setMateriais} onMudou={carregarMateriais} bloqueada={aprovado} />}>
+                  {botoes}
+                </FichaPreco>
+              </>}
             </div>
           )}
           {aba === 'whatsapp' && orc && calc && (
