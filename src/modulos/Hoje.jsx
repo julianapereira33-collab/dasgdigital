@@ -66,7 +66,7 @@ export default function Hoje({ email = '', conversas = [], agenda = [], tarefas 
 
   const atrasos = useMemo(() => {
     const t = tarefas.filter(x => x.status !== 'concluida' && x.departamento !== 'financeira' && x.prazo && x.prazo < hoje)
-      .map(x => ({ chave: 't' + x.id, texto: x.titulo, sub: `Tarefa · prazo ${new Date(x.prazo + 'T12:00:00').toLocaleDateString('pt-BR')}`, ir: () => onNavegar('notas') }));
+      .map(x => ({ chave: 't' + x.id, texto: x.titulo, sub: `Tarefa · prazo ${new Date(x.prazo + 'T12:00:00').toLocaleDateString('pt-BR')}`, ir: () => onNavegar('agenda') }));
     const e = esteira.etapas.filter(x => x.prazo && x.prazo < hoje).map(x => {
       const at = esteira.ats.find(a => a.id === x.atendimento_id);
       return at && { chave: 'e' + x.id, texto: `${nomeCliente(at.cliente_id) || at.titulo || at.numero}: ${x.nome}`, sub: `Etapa atrasada · ${at.numero}`, ir: () => onAbrirAtendimento?.(at.id) };
@@ -78,7 +78,7 @@ export default function Hoje({ email = '', conversas = [], agenda = [], tarefas 
 
   const prioridades = useMemo(() => {
     const t = tarefas.filter(x => x.status !== 'concluida' && x.departamento !== 'financeira' && x.prioridade === 'alta')
-      .map(x => ({ chave: 'pt' + x.id, texto: x.titulo, sub: `Tarefa${x.prazo ? ' · ' + new Date(x.prazo + 'T12:00:00').toLocaleDateString('pt-BR') : ''}`, ir: () => onNavegar('notas') }));
+      .map(x => ({ chave: 'pt' + x.id, texto: x.titulo, sub: `Tarefa${x.prazo ? ' · ' + new Date(x.prazo + 'T12:00:00').toLocaleDateString('pt-BR') : ''}`, ir: () => onNavegar('agenda') }));
     const a = esteira.ats.filter(x => x.prioridade === 'alta').map(x => {
       const atual = esteira.etapas.filter(e => e.atendimento_id === x.id).sort((p, q) => (p.status === 'andamento' ? -1 : 0) - (q.status === 'andamento' ? -1 : 0) || p.ordem - q.ordem)[0];
       return { chave: 'pa' + x.id, texto: `${nomeCliente(x.cliente_id) || x.titulo || x.numero}${atual ? ': ' + atual.nome : ''}`, sub: `Atendimento ${x.numero}`, ir: () => onAbrirAtendimento?.(x.id) };
@@ -144,9 +144,7 @@ export default function Hoje({ email = '', conversas = [], agenda = [], tarefas 
           </button>))}
       </div>
       {onRapido && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
-        <button type="button" style={st.atalho} onClick={() => onRapido('nota')}>Nova nota</button>
-        <button type="button" style={st.atalho} onClick={() => onRapido('tarefa')}>Nova tarefa</button>
-        <button type="button" style={st.atalho} onClick={() => onRapido('evento')}>Novo evento com cliente</button>
+        <button type="button" style={st.atalho} onClick={() => onNavegar('agenda')}>Abrir agenda</button>
         <button type="button" style={st.atalho} onClick={() => onNavegar('atendimentos', { novo: true })}>Novo atendimento</button>
       </div>}
 
@@ -183,7 +181,7 @@ export default function Hoje({ email = '', conversas = [], agenda = [], tarefas 
           )) : !bloqueiosHoje.length && <div style={st.vazio}>Nenhum compromisso hoje.</div>}
           {tarefasHoje.length > 0 && <>
             <h3 style={{ ...st.titulo, marginTop: 16 }}>Tarefas para hoje</h3>
-            {tarefasHoje.map(t => <Linha key={t.id} item={{ texto: t.titulo, sub: [t.responsavel, nomeCliente(t.cliente_id)].filter(Boolean).join(' · '), ir: () => onNavegar('notas') }} />)}
+            {tarefasHoje.map(t => <Linha key={t.id} item={{ texto: t.titulo, sub: [t.responsavel, nomeCliente(t.cliente_id)].filter(Boolean).join(' · '), ir: () => onNavegar('agenda') }} />)}
           </>}
           {notasHoje.length > 0 && <>
             <h3 style={{ ...st.titulo, marginTop: 16 }}>Minhas notas do dia</h3>

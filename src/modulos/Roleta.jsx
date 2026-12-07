@@ -6,7 +6,7 @@ import RoletaConfig from './RoletaConfig.jsx';
 // A rolagem do mouse (ou as setas) gira a roleta; a engrenagem personaliza os atalhos de cada login.
 const RAPIDOS = { nova_nota: ['nota', 'Nova nota'], novo_lembrete: ['tarefa', 'Nova tarefa'], novo_agendamento: ['evento', 'Novo evento'] };
 const NOMES = { central: 'WhatsApp', produtos: 'Produtos', atendimento: 'Atendimento', agenda: 'Agenda', notas: 'Notas', clientes: 'Cadastro', os: 'Ordem de Serviço', ia: 'Dúvidas (IA)' };
-const PADRAO = ['nova_nota', 'novo_lembrete', 'novo_agendamento', 'central', 'agenda', 'notas', 'atendimentos', 'clientes', 'os', 'orcamentos', 'ia', 'atendimento', 'consultoria', 'provas', 'pedidosvenda', 'compras'];
+const PADRAO = ['nova_nota', 'novo_lembrete', 'novo_agendamento', 'central', 'agenda', 'atendimentos', 'clientes', 'os', 'orcamentos', 'ia', 'atendimento', 'consultoria', 'provas', 'pedidosvenda', 'compras'];
 const VISIVEIS = 7;
 // Cartela de beges (como na colorimetria): uma fatia por atalho, do mais claro ao mais escuro.
 const BEGES = ['#f6efe4', '#efe3d1', '#e8d7bd', '#e0caa9', '#d7bd96', '#cdae84', '#c29f73'];

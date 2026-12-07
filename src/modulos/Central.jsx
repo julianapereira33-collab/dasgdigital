@@ -263,7 +263,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
       {/* ═════ PAINEL ═════ */}
       {aba === 'painel' && (
         <div>
-          <TarefasPorAgenda tarefas={tarefas} onAbrir={() => onNavegar?.('notas')} />
+          <TarefasPorAgenda tarefas={tarefas} onAbrir={() => onNavegar?.('agenda')} />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14, marginBottom: 24 }}>
             {atalhosCard(conversas.filter(c => funilDe(c).aguardaHumano).length, 'Aguardando humano', '#dc2626', () => { setAba('conversas'); setFiltro('humano'); })}
             {atalhosCard(naoLidasTotal, 'Conversas aguardando você', '#f59e0b', () => { setAba('conversas'); setFiltro('sem_resposta'); })}

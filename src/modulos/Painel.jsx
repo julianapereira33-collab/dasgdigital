@@ -5,7 +5,6 @@ import { TIPOS_ATENDIMENTO } from './tiposAtendimento.js';
 import { calcularAlertas } from './FluxoPainel.jsx';
 import { TarefasPorAgenda } from './CentralTarefas.jsx';
 import { finLiberada } from './PortaoFinanceira.jsx';
-import Notas from './Notas.jsx';
 import { Badge, Card, BtnSecondary, fmtDate, fmtDateTime } from './ui.jsx';
 
 // Painel em fluxograma: esteiras (serviços, infoprodutos e produtos), entregas e bancos de dados. Somente leitura.
@@ -40,7 +39,7 @@ const BANCOS = [
   { tabela: 'infoproduto_clientes', nome: 'Infoprodutos (clientes)', data: 'created_at', tela: 'infoprodutos' },
   { tabela: 'provas', nome: 'Provas', data: 'created_at', tela: 'provas' },
   { tabela: 'financeiro_receber', nome: 'Contas a receber', data: 'created_at', tela: 'financeiro', privado: true },
-  { tabela: 'tarefas', nome: 'Tarefas', data: 'created_at', tela: 'notas' },
+  { tabela: 'tarefas', nome: 'Tarefas', data: 'created_at', tela: 'agenda' },
   { tabela: 'conversas_whatsapp', nome: 'Conversas WhatsApp', data: 'created_at', tela: 'central' },
   { tabela: 'produtos', nome: 'Produtos', data: 'criado_em', tela: 'produtos' },
 ];
@@ -160,8 +159,6 @@ export default function Painel({ os = [], clientes = [], leads = [], agenda = []
         <BtnSecondary small onClick={carregar} disabled={carregando}>{carregando ? 'Atualizando…' : 'Atualizar'}</BtnSecondary>
       </div>
       {erro && <div style={{ background: '#fef2f2', color: '#b91c1c', padding: 10, borderRadius: 6, fontSize: 13, marginTop: 10 }}>Alguns dados não carregaram: {erro}</div>}
-
-      <div style={{ marginTop: 14 }}><Notas tarefas={tarefas} onRecarregar={onRecarregar} resumo onVerTodas={() => onNavegar('notas')} /></div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginTop: 14 }}>
         {[
@@ -290,16 +287,16 @@ export default function Painel({ os = [], clientes = [], leads = [], agenda = []
           const x = d.bancos[b.tabela] || {};
           const trancado = b.privado && !financeiro;
           return (
-            <Card key={b.tabela} onClick={() => onNavegar(trancado ? 'notas' : b.tela)} style={{ padding: 12, cursor: 'pointer', borderLeft: `4px solid ${x.erro ? '#dc2626' : '#c4a45a'}` }}>
+            <Card key={b.tabela} onClick={() => onNavegar(trancado ? 'agenda' : b.tela)} style={{ padding: 12, cursor: 'pointer', borderLeft: `4px solid ${x.erro ? '#dc2626' : '#c4a45a'}` }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#4b5563' }}>{b.nome}</div>
               <div style={{ fontSize: 22, fontWeight: 800 }}>{trancado ? 'bloqueado' : x.erro ? '—' : x.total ?? '…'}</div>
-              <div style={{ fontSize: 11, color: x.erro ? '#b91c1c' : '#9ca3af' }}>{trancado ? 'libere em Notas e Tarefas › Abrir Financeira' : x.erro ? 'não carregou' : x.ultimo ? 'último: ' + fmtDateTime(x.ultimo) : x.total === 0 ? 'vazio' : ''}</div>
+              <div style={{ fontSize: 11, color: x.erro ? '#b91c1c' : '#9ca3af' }}>{trancado ? 'libere na Agenda › Financeira' : x.erro ? 'não carregou' : x.ultimo ? 'último: ' + fmtDateTime(x.ultimo) : x.total === 0 ? 'vazio' : ''}</div>
             </Card>
           );
         })}
       </div>
 
-      <TarefasPorAgenda tarefas={tarefas} onAbrir={() => onNavegar('notas')} />
+      <TarefasPorAgenda tarefas={tarefas} onAbrir={() => onNavegar('agenda')} />
     </div>
   );
 }

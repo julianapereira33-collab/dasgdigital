@@ -1235,7 +1235,7 @@ export default function DasGCRM() {
     { id: 'esteiras', label: 'Esteiras' },
     { id: 'central', label: 'Conversas', dot: conversas.filter(c => c.nao_lidas > 0).length },
     { id: 'dashboard', label: 'Mapa geral' },
-    { id: 'agenda', label: 'Agenda' },
+    { id: 'agenda', label: 'Agenda (notas, tarefas e eventos)' },
     { id: 'fluxo', label: 'Fluxo de Atendimento' },
     { id: 'atendimento', label: 'Questionários', dot: quizEnvios.filter(q => q.status === 'respondido' && Date.now() - new Date(q.respondido_em).getTime() < 3 * 86400000).length },
     { id: 'clientes', label: 'Clientes' },
@@ -1267,7 +1267,7 @@ export default function DasGCRM() {
   // Menu enxuto (plano 05/12/2026): 7 itens em texto + Cadastros e Ajustes no canto.
   // Fora do menu, mas ainda no código: Fluxo de Atendimento, Processos, Central de Marketing e Feedback.
   const GRUPOS = [
-    { titulo: 'Hoje', ids: ['hoje', 'agenda', 'notas'] },
+    { titulo: 'Hoje', ids: ['hoje', 'agenda'] },
     { titulo: 'Conversas', ids: ['central', 'links'] },
     { titulo: 'Atendimentos', ids: ['atendimentos'] },
     { titulo: 'Clientes', ids: ['clientes'] },
