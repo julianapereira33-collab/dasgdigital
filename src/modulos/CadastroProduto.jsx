@@ -266,6 +266,7 @@ export default function CadastroProduto({
                       <div style={{ fontWeight: 700, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.nome || p.codigo || 'Sem nome'}</div>
                       <div style={{ fontSize: 11, color: '#6b7280' }}>{p.codigo}</div>
                       <div style={{ fontSize: 12, color: '#c4a45a', fontWeight: 600 }}>{fmt(p.preco_venda)}</div>
+                      {p.online_site && <div style={{ fontSize: 10, color: '#16a34a', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>Online no site</div>}
                     </div>
                   </div>
                 ))}
@@ -364,6 +365,32 @@ export default function CadastroProduto({
               <BtnSecondary onClick={() => setFotosSelecionadas(new Set())} small>Limpar</BtnSecondary>
             </div>
           )}
+
+          <div style={{ marginBottom: 16, padding: 12, border: '1px solid #e5e7eb', borderRadius: 8, background: form.online_site ? '#f0fdf4' : '#fff' }}>
+            <div style={{ fontSize: 11, fontWeight: 600, color: '#6b7280', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+              Online no site
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {[{ v: true, rotulo: 'Sim, mostrar na vitrine' }, { v: false, rotulo: 'Não' }].map(o => (
+                <button key={String(o.v)} type="button"
+                  onClick={() => { if (!!form.online_site === o.v) return; setForm({ ...form, online_site: o.v }); onSalvarProduto(form.id, { online_site: o.v }); }}
+                  style={{ padding: '6px 14px', borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: 'pointer',
+                    border: !!form.online_site === o.v ? '2px solid #111' : '1px solid #d1d5db',
+                    background: !!form.online_site === o.v ? (o.v ? '#111' : '#f3f4f6') : '#fff',
+                    color: !!form.online_site === o.v && o.v ? '#c4a45a' : '#111' }}>
+                  {o.rotulo}
+                </button>
+              ))}
+            </div>
+            <div style={{ fontSize: 11, color: '#6b7280', marginTop: 8 }}>
+              {form.online_site
+                ? (!(Number(form.preco_venda) > 0) ? 'Falta o preço de venda para aparecer no site.'
+                  : form.situacao && form.situacao !== 'Ativo' ? 'A peça está inativa: ative para aparecer no site.'
+                  : !fotosDoProduto(form.id).some(f => f.selecionada || f.aprovada) ? 'Falta escolher uma foto para aparecer no site.'
+                  : 'Aparece na vitrine do site em até 5 minutos, com preço, descrição e entrega em até 25 dias úteis.')
+                : 'Esta peça não aparece no site.'}
+            </div>
+          </div>
 
           <div style={{ display: 'flex', gap: 10, marginBottom: 20 }}>
             <BtnPrimary onClick={() => { setForm({ ...form, status_geral: 'aprovado' }); onAprovar(form.id); }} disabled={form.status_geral === 'aprovado'}>

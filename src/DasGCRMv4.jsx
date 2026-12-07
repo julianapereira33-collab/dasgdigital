@@ -27,6 +27,7 @@ import CadastroTecidos from './modulos/CadastroTecidos.jsx';
 import React, { useState, useRef, useEffect } from 'react';
 import { supabase } from './lib/supabaseClient.js';
 import CadastroProduto from './modulos/CadastroProduto.jsx';
+import SiteLoja from './modulos/SiteLoja.jsx';
 import Central from './modulos/Central.jsx';
 import Infoprodutos from './modulos/Infoprodutos.jsx';
 import AgendaTarefas, { DEPARTAMENTOS as DEPARTAMENTOS_AGENDA } from './modulos/AgendaTarefas.jsx';
@@ -1248,6 +1249,7 @@ export default function DasGCRM() {
     { id: 'feedback', label: 'Feedback' },
     { id: 'relatorios', label: 'Resultados' },
     { id: 'servicos', label: 'Serviços' },
+    { id: 'site', label: 'Site e Loja' },
     { id: 'produtos', label: 'Produtos', dot: produtos.filter(p => (p.status_geral || 'em_aprovacao') === 'em_aprovacao').length },
     { id: 'notas', label: 'Tarefas', dot: tarefas.filter(t => t.departamento !== 'financeira' && t.status !== 'concluida' && t.prazo && t.prazo <= new Date().toLocaleDateString('sv-SE')).length },
   ];
@@ -1260,7 +1262,7 @@ export default function DasGCRM() {
     { titulo: 'Vendas', ids: ['orcamentos', 'pedidosvenda', 'infoprodutos', 'vouchers', 'parceiras', 'afiliadas'] },
     { titulo: 'Ateliê', ids: ['os', 'atendimento', 'consultoria', 'criacao', 'fichas', 'provas', 'compras'] },
     { titulo: 'Financeiro', ids: ['financeiro', 'relatorios', 'dashboard'] },
-    { titulo: 'Cadastros', canto: true, ids: ['produtos', 'tecidos', 'servicos'] },
+    { titulo: 'Cadastros', canto: true, ids: ['produtos', 'tecidos', 'servicos', 'site'] },
     { titulo: 'Ajustes', canto: true, ids: ['cadastros', 'logins', 'integracoes'] },
   ].map(g => ({ ...g, itens: g.ids.map(id => nav.find(n => n.id === id)).filter(Boolean) }));
 
@@ -1280,6 +1282,7 @@ export default function DasGCRM() {
       case 'agenda': return <AgendaTarefas agenda={agenda} tarefas={tarefas} clientes={clientes} os={os} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={setPagina} />;
       case 'notas': return <Mural tarefas={tarefas} colaboradores={colaboradores} clientes={clientes} onRecarregar={recarregar} onNavegar={setPagina} />;
       case 'servicos': return <Servicos />;
+      case 'site': return <SiteLoja />;
       case 'logins': return <Logins email={session.user.email} onNavegar={setPagina} />;
       case 'integracoes': return <Integracoes onAbrirCentral={(aba) => { setAbaCentral(aba); setPagina('central'); }} />;
       case 'fluxo': return <FluxoPainel os={os} clientes={clientes} provas={provas} agenda={agenda} quizEnvios={quizEnvios} tarefas={tarefas} onAbrirOS={abrirOS} />;

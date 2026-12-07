@@ -1,0 +1,2 @@
+-- Volta a vitrine a exigir status_geral = 'aprovado' (a coluna online_site pode ficar).
+-- Rodar a definição de loja_vitrine de 20261207140000 trocando "p.online_site" por "p.status_geral = 'aprovado'".
