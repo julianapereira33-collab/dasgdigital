@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { supabase } from '../lib/supabaseClient.js';
+import CategoriasVitrine, { VITRINES } from './CategoriasVitrine.jsx';
 import CadastroTecidos from './CadastroTecidos.jsx';
 
 // ── Helpers locais (duplicados de DasGCRMv4.jsx deliberadamente — módulo novo em
@@ -100,6 +102,10 @@ export default function CadastroProduto({
   const [baixandoFotos, setBaixandoFotos] = useState(false);
   // Categorias como no Bling: Tecidos é uma categoria de Produto, não um cadastro à parte.
   const [categoria, setCategoria] = useState('todas');
+  const [verCategorias, setVerCategorias] = useState(false);
+  const [catsVitrine, setCatsVitrine] = useState([]);
+  useEffect(() => { supabase.from('produto_categorias').select('*').order('ordem').then(({ data }) => setCatsVitrine(data || [])); }, [verCategorias]);
+  const catVitrine = (id) => catsVitrine.find(c => c.id === id);
   const catDe = (p) => (/^TEC-/i.test(p.codigo || '') ? 'Tecidos' : ((p.categoria_produto || '').split('>>')[0].trim() || 'Sem categoria'));
   const categorias = useMemo(() => {
     const m = new Map([['Tecidos', 0]]);
@@ -247,6 +253,12 @@ export default function CadastroProduto({
     <div>
       <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 6 }}>Produtos</h1>
       <p style={{ color: '#6b7280', marginBottom: 12 }}>Um cadastro só, separado por categoria (como no Bling). Tecidos é uma categoria de produto.</p>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+        {[[false, 'Peças'], [true, 'Categorias de vitrine (site)']].map(([v, rot]) => (
+          <button key={rot} type="button" aria-pressed={verCategorias === v} onClick={() => setVerCategorias(v)}
+            style={{ padding: '8px 16px', borderRadius: 6, border: '1px solid #111', background: verCategorias === v ? '#111' : '#fff', color: verCategorias === v ? '#c4a45a' : '#111', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>{rot}</button>))}
+      </div>
+      {verCategorias ? <CategoriasVitrine produtos={produtos} /> : <>
       <div role="group" aria-label="Categoria" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 20 }}>
         {[['todas', 'Todas', (produtos || []).length], ...categorias.map(([c, n]) => [c, c, n])].map(([id, rot, n]) => (
           <button key={id} type="button" aria-pressed={categoria === id} onClick={() => setCategoria(id)}
@@ -284,7 +296,7 @@ export default function CadastroProduto({
                       <div style={{ fontWeight: 700, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.nome || p.codigo || 'Sem nome'}</div>
                       <div style={{ fontSize: 11, color: '#6b7280' }}>{p.codigo}</div>
                       <div style={{ fontSize: 12, color: '#c4a45a', fontWeight: 600 }}>{fmt(p.preco_venda)}</div>
-                      {p.online_site && <div style={{ fontSize: 10, color: '#16a34a', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>Online no site</div>}
+                      {p.online_site && <div style={{ fontSize: 10, color: '#16a34a', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>Online no site{catVitrine(p.categoria_id) ? ' · ' + catVitrine(p.categoria_id).nome : ''}</div>}
                     </div>
                   </div>
                 ))}
@@ -294,6 +306,7 @@ export default function CadastroProduto({
           );
         })}
       </div>
+      </>}
       </>}
 
       {selecionado && form && (
@@ -387,8 +400,13 @@ export default function CadastroProduto({
 
           <div style={{ marginBottom: 16, padding: 12, border: '1px solid #e5e7eb', borderRadius: 8, background: form.online_site ? '#f0fdf4' : '#fff' }}>
             <div style={{ fontSize: 11, fontWeight: 600, color: '#6b7280', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-              Online no site
+              Vitrine e online no site
             </div>
+            <select aria-label="Categoria de vitrine" value={form.categoria_id || ''} onChange={e => { const v = e.target.value || null; setForm({ ...form, categoria_id: v }); onSalvarProduto(form.id, { categoria_id: v }); }}
+              style={{ width: '100%', padding: '7px 10px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 13, marginBottom: 8, background: '#fff' }}>
+              <option value="">Sem categoria de vitrine</option>
+              {catsVitrine.filter(c => c.ativo || c.id === form.categoria_id).map(c => <option key={c.id} value={c.id}>{c.nome} · {VITRINES[c.vitrine] || c.vitrine}</option>)}
+            </select>
             <div style={{ display: 'flex', gap: 8 }}>
               {[{ v: true, rotulo: 'Sim, mostrar na vitrine' }, { v: false, rotulo: 'Não' }].map(o => (
                 <button key={String(o.v)} type="button"
@@ -406,7 +424,8 @@ export default function CadastroProduto({
                 ? (!(Number(form.preco_venda) > 0) ? 'Falta o preço de venda para aparecer no site.'
                   : form.situacao && form.situacao !== 'Ativo' ? 'A peça está inativa: ative para aparecer no site.'
                   : !fotosDoProduto(form.id).some(f => f.selecionada || f.aprovada) ? 'Falta escolher uma foto para aparecer no site.'
-                  : 'Aparece na vitrine do site em até 5 minutos, com preço, descrição e entrega em até 25 dias úteis.')
+                  : !form.categoria_id ? 'Escolha a categoria de vitrine (Prêt-à-porter, Coleção...) para saber onde e como a peça aparece.'
+                  : `Aparece em até 5 minutos na vitrine "${catVitrine(form.categoria_id)?.nome || ''}": ${catVitrine(form.categoria_id)?.condicao || ''}.`)
                 : 'Esta peça não aparece no site.'}
             </div>
           </div>
