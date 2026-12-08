@@ -87,6 +87,62 @@ function BtnSecondary({ children, onClick, small, disabled }) {
 }
 
 // ── MÓDULO: CADASTRO DE PRODUTO (Vitrine IA) ─────────────────
+// Campos para nota fiscal, frete, marketplaces e site (auditoria 08/12/2026).
+const CAMPOS_EXTRA = [
+  ['unidade', 'Unidade (UN, MT, PC)', 'text', 'fiscal'],
+  ['origem', 'Origem fiscal (0 nacional, 1 ou 2 importado)', 'text', 'fiscal'],
+  ['gtin_tributavel', 'GTIN da embalagem / tributável (ou SEM GTIN)', 'text', 'fiscal'],
+  ['tipo_item_sped', 'Tipo do item SPED (00 revenda, 04 produto acabado)', 'text', 'fiscal'],
+  ['cst_csosn', 'CST / CSOSN padrão', 'text', 'fiscal'],
+  ['peso_liquido', 'Peso líquido (kg)', 'number', 'frete'],
+  ['peso_bruto', 'Peso bruto (kg)', 'number', 'frete'],
+  ['emb_altura_cm', 'Embalagem: altura (cm)', 'number', 'frete'],
+  ['emb_largura_cm', 'Embalagem: largura (cm)', 'number', 'frete'],
+  ['emb_comprimento_cm', 'Embalagem: comprimento (cm)', 'number', 'frete'],
+  ['volumes', 'Volumes (caixas)', 'number', 'frete'],
+  ['cuidados', 'Instruções de cuidado (etiqueta)', 'text', 'etiqueta'],
+  ['pais_origem', 'País de origem', 'text', 'etiqueta'],
+  ['fabricante_nome', 'Fabricante / importador', 'text', 'etiqueta'],
+  ['fabricante_cnpj', 'CNPJ do fabricante / importador', 'text', 'etiqueta'],
+  ['genero', 'Gênero (feminino, unissex)', 'text', 'anuncio'],
+  ['condicao', 'Condição (novo)', 'text', 'anuncio'],
+  ['garantia', 'Garantia', 'text', 'anuncio'],
+  ['slug', 'Endereço no site (slug)', 'text', 'anuncio'],
+  ['titulo_seo', 'Título para busca (SEO)', 'text', 'anuncio'],
+  ['estoque_minimo', 'Estoque mínimo', 'number', 'estoque'],
+  ['estoque_maximo', 'Estoque máximo', 'number', 'estoque'],
+  ['localizacao_estoque', 'Localização no estoque', 'text', 'estoque'],
+  ['fornecedor', 'Fornecedor', 'text', 'estoque'],
+  ['codigo_fornecedor', 'Código no fornecedor', 'text', 'estoque'],
+  ['caucao', 'Caução do aluguel (R$)', 'number', 'aluguel'],
+  ['prazo_devolucao_dias', 'Prazo de devolução do aluguel (dias)', 'number', 'aluguel'],
+];
+const GRUPOS_EXTRA = { fiscal: 'Nota fiscal', frete: 'Peso e frete', etiqueta: 'Etiqueta (Inmetro)', anuncio: 'Site e marketplaces', estoque: 'Estoque e compras', aluguel: 'Aluguel' };
+const ATRIBUTOS = ['modelo', 'comprimento', 'estilo', 'ocasiao', 'estampa', 'decote', 'manga'];
+const vazio = (v) => v === null || v === undefined || String(v).trim() === '';
+
+// O que falta no cadastro, conforme o tipo da peça (tecido a metro, pronta entrega, sob demanda, aluguel).
+export function faltasProduto(p, { vitrine, variantes = [], temFoto } = {}) {
+  const tecido = /^TEC-/i.test(p.codigo || '') || /^Tecidos/i.test(p.categoria_produto || '') || vitrine === 'tecido_metro';
+  const aluguel = p.modalidade === 'locacao' || p.modalidade === 'ambos';
+  const f = [];
+  const req = (cond, rot) => { if (cond) f.push(rot); };
+  req(vazio(p.ncm), 'NCM'); req(!p.ncm_confirmado, 'NCM confirmado'); req(vazio(p.origem), 'origem fiscal'); req(vazio(p.unidade), 'unidade');
+  req(vazio(p.gtin), 'GTIN/EAN (ou SEM GTIN)'); req(vazio(p.marca), 'marca'); req(vazio(p.categoria_produto), 'categoria Bling');
+  req(!(Number(p.preco_custo) > 0), 'preço de custo'); req(!(Number(p.preco_venda) > 0) && !aluguel, 'preço de venda');
+  req(vazio(p.peso_liquido) || vazio(p.peso_bruto), 'peso líquido e bruto');
+  req(!/[0-9]+ ?%/.test(p.composicao || ''), 'composição com % das fibras'); req(vazio(p.cuidados), 'cuidados');
+  req(vazio(p.pais_origem), 'país de origem'); req(vazio(p.fabricante_cnpj), 'CNPJ do fabricante');
+  req(vazio(p.descricao_curta), 'descrição curta'); req(!temFoto, 'foto');
+  if (tecido) { req(vazio(p.largura_cm), 'largura do tecido'); req(vazio(p.gramatura_gm2), 'gramatura'); }
+  else {
+    req(vazio(p.emb_altura_cm) || vazio(p.emb_largura_cm) || vazio(p.emb_comprimento_cm), 'medidas da embalagem');
+    req(!variantes.length, 'variações de tamanho/cor'); req(vazio(p.genero), 'gênero'); req(!p.categoria_id, 'categoria de vitrine');
+  }
+  if (aluguel) { req(!(Number(p.preco_locacao) > 0), 'preço do aluguel'); req(vazio(p.caucao), 'caução'); }
+  return f;
+}
+
 export default function CadastroProduto({
   produtos, produtoFotos, produtoVariantes,
   onAprovar, onRefazerFotos, onSalvarProduto,
@@ -145,6 +201,8 @@ export default function CadastroProduto({
       preco_custo: numOuNull(preco_custo), preco_venda: numOuNull(preco_venda), ncm,
       ncm_confirmado, marca, cest, gtin, categoria_produto, descricao_curta, descricao_completa,
       modalidade: modalidade || 'venda', preco_locacao: numOuNull(preco_locacao),
+      ...Object.fromEntries(CAMPOS_EXTRA.map(([k, , t]) => [k, t === 'number' ? numOuNull(form[k]) : (form[k] === '' ? null : form[k] ?? null)])),
+      atributos: form.atributos || {},
     });
   };
 
@@ -296,6 +354,7 @@ export default function CadastroProduto({
                       <div style={{ fontWeight: 700, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.nome || p.codigo || 'Sem nome'}</div>
                       <div style={{ fontSize: 11, color: '#6b7280' }}>{p.codigo}</div>
                       <div style={{ fontSize: 12, color: '#c4a45a', fontWeight: 600 }}>{fmt(p.preco_venda)}</div>
+                      {(() => { const n = faltasProduto(p, { vitrine: catVitrine(p.categoria_id)?.vitrine, variantes: variantesDoProduto(p.id), temFoto: !!p.mosaico_url || !!p.foto_original_url || fotosDoProduto(p.id).length > 0 }).length; return <div style={{ fontSize: 10, fontWeight: 700, color: n ? '#b45309' : '#16a34a' }}>{n ? `faltam ${n} campos` : 'cadastro completo'}</div>; })()}
                       {p.online_site && <div style={{ fontSize: 10, color: '#16a34a', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>Online no site{catVitrine(p.categoria_id) ? ' · ' + catVitrine(p.categoria_id).nome : ''}</div>}
                     </div>
                   </div>
@@ -398,6 +457,13 @@ export default function CadastroProduto({
             </div>
           )}
 
+          {(() => {
+            const fl = faltasProduto(form, { vitrine: catVitrine(form.categoria_id)?.vitrine, variantes: variantesDoProduto(form.id), temFoto: !!form.mosaico_url || !!form.foto_original_url || fotosDoProduto(form.id).length > 0 });
+            return <div style={{ marginBottom: 16, padding: 12, borderRadius: 8, border: '1px solid ' + (fl.length ? '#fde68a' : '#bbf7d0'), background: fl.length ? '#fffbeb' : '#f0fdf4', fontSize: 12 }}>
+              <b>{fl.length ? `Falta no cadastro (${fl.length}) para site, marketplace e nota:` : 'Cadastro completo para site, marketplace e nota.'}</b>
+              {fl.length > 0 && <div style={{ marginTop: 4, color: '#92400e' }}>{fl.join(' · ')}</div>}
+            </div>;
+          })()}
           <div style={{ marginBottom: 16, padding: 12, border: '1px solid #e5e7eb', borderRadius: 8, background: form.online_site ? '#f0fdf4' : '#fff' }}>
             <div style={{ fontSize: 11, fontWeight: 600, color: '#6b7280', marginBottom: 8, textTransform: 'uppercase', letterSpacing: 0.5 }}>
               Vitrine e online no site
@@ -471,6 +537,12 @@ export default function CadastroProduto({
           <Campo label="Categoria (formato Bling: pai>>filha)" value={form.categoria_produto} onChange={v => setForm({ ...form, categoria_produto: v })} />
           <Campo label="Descrição curta" value={form.descricao_curta} onChange={v => setForm({ ...form, descricao_curta: v })} />
           <Campo label="Descrição completa" value={form.descricao_completa} onChange={v => setForm({ ...form, descricao_completa: v })} type="textarea" />
+          {Object.entries(GRUPOS_EXTRA).filter(([g]) => g !== 'aluguel' || form.modalidade === 'locacao' || form.modalidade === 'ambos').map(([g, rot]) => (
+            <div key={g} style={{ marginTop: 14 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#111', borderBottom: '1px solid #e5e7eb', paddingBottom: 4, marginBottom: 8 }}>{rot}</div>
+              {CAMPOS_EXTRA.filter(c => c[3] === g).map(([k, label, t]) => <Campo key={k} label={label} value={form[k] ?? ''} type={t} onChange={v => setForm({ ...form, [k]: v })} />)}
+              {g === 'anuncio' && ATRIBUTOS.map(a => <Campo key={a} label={'Atributo: ' + a} value={form.atributos?.[a] || ''} onChange={v => setForm({ ...form, atributos: { ...(form.atributos || {}), [a]: v } })} />)}
+            </div>))}
           <Campo label="Criado em" value={fmtDateTime(form.criado_em)} readonly />
 
           <BtnPrimary onClick={salvarCampos}>Salvar alterações</BtnPrimary>
