@@ -51,7 +51,7 @@ export const DEPARTAMENTOS = {
   clientes: { label: 'Clientes', curto: 'Clientes', cor: '#d97706' },
   atelie: { label: 'Ateliê', curto: 'Ateliê', cor: '#0ea5e9' },
   marketing: { label: 'Marketing', curto: 'Marketing', cor: '#e11d48' },
-  financeira: { label: 'Financeira 🔒', curto: 'Financeira', cor: '#0f766e' },
+  financeira: { label: 'Financeira (com senha)', curto: 'Financeira', cor: '#0f766e' },
   tissu: { label: 'Das G Tissu (tecidos)', curto: 'Das G Tissu', cor: '#7c3aed' },
 };
 export const TIPOS_ATENDIMENTO_AGENDA = ['completo', 'consultivo', 'orcamento', 'orientacao_tecido', 'cerimonial', 'my_personal_stylist', 'consultoria_express', 'personal_stylist'];
@@ -82,7 +82,7 @@ const isoData = (d) => { const x = new Date(d); return `${x.getFullYear()}-${Str
 const msgErro = (e) => erroDeSchema(e) ? 'O banco ainda não tem as colunas novas. Aplique a migração 20261102000000 no Supabase. (' + e.message + ')' : (e.message || String(e));
 
 const EVENTO_VAZIO = (dataBase, dep) => ({ id: null, departamento: dep || 'adm', tipo: primeiroTipoDe(dep || 'adm'), gerarMeet: !!TIPOS[primeiroTipoDe(dep || 'adm')]?.meet, cliente_id: '', ordem_servico_id: '', data: isoData(dataBase || new Date()), hora: '10:00', duracao_min: 60, local: '', link_meet: '', observacoes: '', status: 'agendado', enviarConfirmacao: true, mensagem: '', msgEditada: false });
-const TAREFA_VAZIA = { id: null, departamento: 'adm', titulo: '', descricao: '', prioridade: 'normal', prazo: '', cliente_id: '', ordem_servico_id: '', responsavel: '', avisarCliente: false, mensagem: '', msgEditada: false };
+const TAREFA_VAZIA = { id: null, tipo: 'tarefa', departamento: 'adm', titulo: '', descricao: '', prioridade: 'normal', prazo: '', hora: '', hora_fim: '', bloqueia_agenda: false, cliente_id: '', ordem_servico_id: '', responsavel: '', avisarCliente: false, mensagem: '', msgEditada: false };
 
 // Escolher cliente (com busca) e, pelo ícone ＋, cadastrar uma nova sem sair do compromisso.
 function ClienteRapido({ clientes, value, onChange, onRecarregar, label = 'Cliente' }) {
@@ -122,8 +122,8 @@ function ClienteRapido({ clientes, value, onChange, onRecarregar, label = 'Clien
   );
 }
 
-export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvios = [], onRecarregar, onNavegar }) {
-  const [aba, setAba] = useState('agenda');
+export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvios = [], onRecarregar, onNavegar, email = '', colaboradores = [], abaInicial }) {
+  const [aba, setAba] = useState(abaInicial || 'agenda');
   const [view, setView] = useState('semana');
   const [cursor, setCursor] = useState(inicioDia(new Date()));
   const [evento, setEvento] = useState(null);
@@ -306,15 +306,17 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
   function novaTarefa() { setErro(''); setAviso(''); setTarefa({ ...TAREFA_VAZIA, departamento: dep === 'todos' || bloqueado(dep) ? 'adm' : dep }); }
   function abrirTarefa(t) {
     setErro(''); setAviso('');
-    setTarefa({ id: t.id, departamento: DEPARTAMENTOS[t.departamento] ? t.departamento : 'adm', titulo: t.titulo || '', descricao: t.descricao || '', prioridade: t.prioridade || 'normal', prazo: t.prazo || '', cliente_id: t.cliente_id || '', ordem_servico_id: t.ordem_servico_id || '', responsavel: t.responsavel || '', avisarCliente: false, mensagem: '', msgEditada: false });
+    setTarefa({ id: t.id, tipo: t.tipo || 'tarefa', departamento: DEPARTAMENTOS[t.departamento] ? t.departamento : 'adm', titulo: t.titulo || '', descricao: t.descricao || '', prioridade: t.prioridade || 'normal', prazo: t.prazo || '', hora: t.hora ? t.hora.slice(0, 5) : '', hora_fim: t.hora_fim ? t.hora_fim.slice(0, 5) : '', bloqueia_agenda: !!t.bloqueia_agenda, cliente_id: t.cliente_id || '', ordem_servico_id: t.ordem_servico_id || '', responsavel: t.responsavel || '', avisarCliente: false, mensagem: '', msgEditada: false });
   }
   async function salvarTarefa() {
     if (!tarefa.titulo.trim()) { setErro('Dê um título para a tarefa.'); return; }
     setSalvando(true); setErro(''); setAviso('');
-    const linha = { departamento: tarefa.departamento || 'adm', titulo: tarefa.titulo.trim(), descricao: tarefa.descricao || null, prioridade: tarefa.prioridade, prazo: tarefa.prazo || null, cliente_id: tarefa.cliente_id || null, ordem_servico_id: tarefa.ordem_servico_id || null, responsavel: tarefa.responsavel || null };
+    const linha = { departamento: tarefa.departamento || 'adm', titulo: tarefa.titulo.trim(), descricao: tarefa.descricao || null, prioridade: tarefa.prioridade, prazo: tarefa.prazo || null, cliente_id: tarefa.cliente_id || null, ordem_servico_id: tarefa.ordem_servico_id || null, responsavel: tarefa.responsavel || null,
+      tipo: tarefa.tipo || 'tarefa', hora: tarefa.hora || null, hora_fim: tarefa.tipo === 'nota' ? null : (tarefa.hora_fim || null), bloqueia_agenda: tarefa.tipo !== 'nota' && !!tarefa.bloqueia_agenda && !!tarefa.hora };
+    if (linha.bloqueia_agenda && !linha.prazo) { setSalvando(false); setErro('Para bloquear a agenda, escolha a data e a hora.'); return; }
     let id = tarefa.id; let error;
     if (id) ({ error } = await supabase.from('tarefas').update(linha).eq('id', id));
-    else { const r = await supabase.from('tarefas').insert({ ...linha, status: 'pendente', origem: 'manual' }).select().single(); error = r.error; id = r.data?.id; }
+    else { const r = await supabase.from('tarefas').insert({ ...linha, status: 'pendente', origem: 'manual', autor: email || null }).select().single(); error = r.error; id = r.data?.id; }
     if (error) { setSalvando(false); setErro(msgErro(error)); return; }
     let msgFinal = 'Tarefa salva.';
     if (tarefa.avisarCliente) {
@@ -340,8 +342,11 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
 
   const hoje = inicioDia(new Date());
   const depT = (t) => DEPARTAMENTOS[t.departamento] ? t.departamento : 'adm';
-  const tarefasLiberadas = tarefas.filter(t => !bloqueado(depT(t)));
-  const tarefasDoDia = (d) => tarefasLiberadas.filter(t => t.prazo && t.status !== 'concluida' && (dep === 'todos' || depT(t) === dep) && mesmoDia(t.prazo + 'T12:00:00', d));
+  // Nota é pessoal: cada login vê as suas (notas antigas sem autor aparecem para todos).
+  const minhaNota = (t) => t.tipo !== 'nota' || !t.autor || !email || t.autor === email;
+  const tarefasLiberadas = tarefas.filter(t => !bloqueado(depT(t)) && minhaNota(t));
+  const tarefasDoDia = (d) => tarefasLiberadas.filter(t => t.prazo && t.status !== 'concluida' && (dep === 'todos' || depT(t) === dep) && mesmoDia(t.prazo + 'T12:00:00', d))
+    .sort((a, b) => (a.tipo === 'nota') - (b.tipo === 'nota') || (b.bloqueia_agenda - a.bloqueia_agenda) || (a.hora || '99').localeCompare(b.hora || '99'));
   const tarefasVisiveis = tarefasLiberadas.filter(t => dep === 'todos' || depT(t) === dep).filter(t => filtroTarefa === 'todas' ? true : filtroTarefa === 'concluidas' ? t.status === 'concluida' : t.status !== 'concluida')
     .sort((a, b) => (a.prazo || '9999').localeCompare(b.prazo || '9999'));
   const osDaCliente = (cid) => os.filter(o => o.cliente_id === cid);
@@ -358,14 +363,24 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
     const t = TIPOS[a.tipo] || TIPOS.outro; const c = cli(a.cliente_id);
     return (
       <div key={a.id} onClick={(ev) => { ev.stopPropagation(); if (!a.conta) abrirEvento(a); }} style={{ background: t.cor + '22', border: `1px solid ${t.cor}`, borderRadius: 4, padding: '3px 6px', marginBottom: 4, fontSize: 11, cursor: a.conta ? 'default' : 'pointer', opacity: a.status === 'cancelado' ? 0.5 : 1, textDecoration: a.status === 'cancelado' ? 'line-through' : 'none' }}>
-        <div style={{ fontWeight: 700, color: t.cor, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span>{a.conta ? '💳' : hora(a.dt)} {a.status === 'confirmado' && '✓'}{a.link_meet && ' 🎥'}</span>{iconeEnviar(a, 10)}</div>
+        <div style={{ fontWeight: 700, color: t.cor, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span>{a.conta ? 'Conta' : hora(a.dt)} {a.status === 'confirmado' && '✓'}{a.link_meet && ' '}</span>{iconeEnviar(a, 10)}</div>
         <div style={{ color: '#374151', fontSize: 10, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.conta ? a.titulo : compacto ? t.label : (c?.nome || t.label)}</div>
       </div>
     );
   };
-  const chipTarefa = (t) => (
-    <div key={'t' + t.id} onClick={(ev) => { ev.stopPropagation(); abrirTarefa(t); }} style={{ background: '#f3f4f6', border: '1px dashed #9ca3af', borderRadius: 4, padding: '2px 6px', marginBottom: 4, fontSize: 10, cursor: 'pointer', color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>☑ {t.hora ? t.hora.slice(0, 5) + ' ' : ''}{t.titulo}</div>
-  );
+  // Três tipos: evento (cliente, cor do departamento), tarefa (bloqueio sólido cinza quando ocupa horário) e nota (bilhete amarelo, sem horário).
+  const chipTarefa = (t) => {
+    const nota = t.tipo === 'nota';
+    const estilo = nota ? { background: '#fef9c3', border: '1px solid #facc15', color: '#713f12' }
+      : t.bloqueia_agenda ? { background: '#374151', border: '1px solid #111', color: '#fff' }
+      : { background: '#f3f4f6', border: '1px dashed #9ca3af', color: '#374151' };
+    const quando = !nota && t.hora ? t.hora.slice(0, 5) + (t.hora_fim ? '–' + t.hora_fim.slice(0, 5) : '') + ' ' : '';
+    return (
+      <div key={'t' + t.id} title={nota ? 'Nota (não bloqueia horário)' : t.bloqueia_agenda ? 'Tarefa com horário bloqueado' : 'Tarefa'} onClick={(ev) => { ev.stopPropagation(); abrirTarefa(t); }} style={{ ...estilo, borderRadius: 4, padding: '2px 6px', marginBottom: 4, fontSize: 10, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {nota ? 'Nota: ' : t.bloqueia_agenda ? 'Bloqueado ' : ''}{quando}{t.titulo}{!nota && t.responsavel ? ' · ' + t.responsavel : ''}
+      </div>
+    );
+  };
 
   return (
     <div>
@@ -389,7 +404,7 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
       </div>
 
       {bloqueado(dep) && <PortaoFinanceira onLiberar={async () => { setLiberada(true); await onRecarregar?.(); }} />}
-      {dep === 'financeira' && liberada && <div style={{ marginBottom: 10 }}><BtnSecondary small onClick={() => { travarFinanceira(); setLiberada(false); setDep('todos'); }}>🔒 Travar Financeira</BtnSecondary></div>}
+      {dep === 'financeira' && liberada && <div style={{ marginBottom: 10 }}><BtnSecondary small onClick={() => { travarFinanceira(); setLiberada(false); setDep('todos'); }}>Travar Financeira</BtnSecondary></div>}
       {!bloqueado(dep) && <TabBar tabs={[{ id: 'agenda', label: 'Agenda' }, { id: 'atendimentos', label: 'Atendimentos' }, { id: 'tarefas', label: 'Tarefas', count: tarefasLiberadas.filter(t => t.status !== 'concluida').length }, { id: 'cancelamentos', label: 'Cancelamentos' }, { id: 'mensagens', label: 'Mensagens prontas' }]} active={aba} onChange={setAba} />}
 
       {!bloqueado(dep) && aba === 'agenda' && (
@@ -450,7 +465,7 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
                   </Card>
                 );
               })}
-              {tarefasDoDia(cursor).map(t => <Card key={t.id} onClick={() => abrirTarefa(t)} style={{ cursor: 'pointer', padding: 12 }}>☑ <b>{t.titulo}</b> <span style={{ color: '#9ca3af', fontSize: 12 }}>· {t.hora ? t.hora.slice(0, 5) + ' · ' : ''}{t.origem === 'nota' ? 'nota/tarefa' : 'tarefa'} · {(DEPARTAMENTOS[depT(t)] || {}).curto}</span></Card>)}
+              {tarefasDoDia(cursor).map(t => <Card key={t.id} onClick={() => abrirTarefa(t)} style={{ cursor: 'pointer', padding: 12 }}><b>{t.titulo}</b> <span style={{ color: '#9ca3af', fontSize: 12 }}>· {t.hora && t.tipo !== 'nota' ? t.hora.slice(0, 5) + (t.hora_fim ? '–' + t.hora_fim.slice(0, 5) : '') + ' · ' : ''}{t.tipo === 'nota' ? 'nota' : t.bloqueia_agenda ? 'tarefa (horário bloqueado)' : 'tarefa'}{t.responsavel && t.tipo !== 'nota' ? ' · ' + t.responsavel : ''} · {(DEPARTAMENTOS[depT(t)] || {}).curto}</span></Card>)}
             </div>
           )}
 
@@ -566,7 +581,7 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
             </div>
             <Campo label="Local" value={evento.local} onChange={v => editarEvento({ local: v })} placeholder="Maison Das G, Show Room, endereço..." />
             {cli(evento.cliente_id)?.telefone && TIPOS[evento.tipo]?.meet && (
-              <div style={{ margin: '-6px 0 14px' }}><BtnSecondary small onClick={() => abrirChamadaWhatsApp(cli(evento.cliente_id).telefone)}>📹 Chamar por vídeo no WhatsApp</BtnSecondary></div>
+              <div style={{ margin: '-6px 0 14px' }}><BtnSecondary small onClick={() => abrirChamadaWhatsApp(cli(evento.cliente_id).telefone)}>Chamar por vídeo no WhatsApp</BtnSecondary></div>
             )}
             <Campo label="Observações" type="textarea" value={evento.observacoes} onChange={v => editarEvento({ observacoes: v })} />
 
@@ -577,7 +592,7 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
             )}
             {(evento.enviarConfirmacao || evento.id) && (
               <>
-                <Campo label="Mensagem para a cliente" type="textarea" rows={6} value={evento.mensagem} onChange={v => setEvento(p => ({ ...p, mensagem: v, msgEditada: true }))} ajuda={evento.cliente_id && !cli(evento.cliente_id)?.telefone ? '⚠ Esta cliente não tem telefone cadastrado.' : 'Você pode editar o texto antes de enviar.'} />
+                <Campo label="Mensagem para a cliente" type="textarea" rows={6} value={evento.mensagem} onChange={v => setEvento(p => ({ ...p, mensagem: v, msgEditada: true }))} ajuda={evento.cliente_id && !cli(evento.cliente_id)?.telefone ? 'Esta cliente não tem telefone cadastrado.' : 'Você pode editar o texto antes de enviar.'} />
                 {evento.id && <div style={{ marginBottom: 14 }}><BtnSecondary small disabled={salvando || !evento.cliente_id} onClick={reenviarConfirmacao}>{evento.confirmacao_enviada_em ? 'Reenviar confirmação' : 'Enviar confirmação'}</BtnSecondary></div>}
               </>
             )}
@@ -604,21 +619,33 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
       </Drawer>
 
       {/* ── Drawer: tarefa ── */}
-      <Drawer open={!!tarefa} onClose={() => setTarefa(null)} title={tarefa?.id ? 'Tarefa' : 'Nova tarefa'} width={500}>
+      <Drawer open={!!tarefa} onClose={() => setTarefa(null)} title={tarefa?.tipo === 'nota' ? (tarefa?.id ? 'Nota' : 'Nova nota') : (tarefa?.id ? 'Tarefa' : 'Nova tarefa')} width={500}>
         {tarefa && (
           <div>
             {erro && <Aviso tipo="erro">{erro}</Aviso>}
+            <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
+              {[['tarefa', 'Tarefa (algo a fazer)'], ['nota', 'Nota (bilhete do dia)']].map(([k, r]) => <button key={k} type="button" onClick={() => setTarefa(p => ({ ...p, tipo: k }))} style={{ border: '1px solid ' + (tarefa.tipo === k ? '#111' : '#d1d5db'), background: tarefa.tipo === k ? '#111' : '#fff', color: tarefa.tipo === k ? '#c4a45a' : '#374151', borderRadius: 16, padding: '5px 12px', fontSize: 13, cursor: 'pointer' }}>{r}</button>)}
+            </div>
             <Campo label="Título *" value={tarefa.titulo} onChange={v => editarTarefa({ titulo: v })} />
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '-4px 0 10px' }}>{['Comprar tecido', 'Orçar tecido', 'Comprar aviamentos', 'Pedir orçamento ao fornecedor', 'Conferir entrega de material'].map(t => <button key={t} type="button" onClick={() => editarTarefa({ titulo: t })} style={{ border: '1px solid #e5e7eb', background: '#f9fafb', borderRadius: 12, padding: '2px 10px', fontSize: 12, cursor: 'pointer' }}>{t}</button>)}</div>
+            {tarefa.tipo !== 'nota' && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '-4px 0 10px' }}>{['Comprar tecido', 'Orçar tecido', 'Comprar aviamentos', 'Pedir orçamento ao fornecedor', 'Conferir entrega de material'].map(t => <button key={t} type="button" onClick={() => editarTarefa({ titulo: t })} style={{ border: '1px solid #e5e7eb', background: '#f9fafb', borderRadius: 12, padding: '2px 10px', fontSize: 12, cursor: 'pointer' }}>{t}</button>)}</div>}
             <Campo label="Departamento" value={tarefa.departamento} onChange={v => setTarefa(p => ({ ...p, departamento: v }))} options={Object.entries(DEPARTAMENTOS).map(([value, d]) => ({ value, label: d.label }))} />
             <Campo label="Detalhes" type="textarea" value={tarefa.descricao} onChange={v => setTarefa(p => ({ ...p, descricao: v }))} />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <Campo label="Prioridade" value={tarefa.prioridade} onChange={v => setTarefa(p => ({ ...p, prioridade: v }))} options={[{ value: 'alta', label: 'Alta' }, { value: 'normal', label: 'Normal' }, { value: 'baixa', label: 'Baixa' }]} />
-              <Campo label="Prazo" type="date" value={tarefa.prazo} onChange={v => editarTarefa({ prazo: v })} />
+              <Campo label={tarefa.tipo === 'nota' ? 'Dia da nota' : 'Prazo / dia'} type="date" value={tarefa.prazo} onChange={v => editarTarefa({ prazo: v })} />
             </div>
+            {tarefa.tipo === 'nota' ? <div style={{ fontSize: 12, color: '#6b7280', margin: '-6px 0 12px' }}>A nota não ocupa horário: aparece como lembrete do dia, só para quem anotou.</div> : <>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <Campo label="Hora início" type="time" value={tarefa.hora} onChange={v => setTarefa(p => ({ ...p, hora: v }))} />
+                <Campo label="Hora fim" type="time" value={tarefa.hora_fim} onChange={v => setTarefa(p => ({ ...p, hora_fim: v }))} />
+              </div>
+              <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '-4px 0 12px', fontSize: 14, cursor: 'pointer' }}>
+                <input type="checkbox" checked={tarefa.bloqueia_agenda} onChange={e => setTarefa(p => ({ ...p, bloqueia_agenda: e.target.checked }))} /> Bloquear este período na agenda (ex.: compromisso pessoal)
+              </label>
+            </>}
             <ClienteRapido label="Cliente (opcional)" clientes={clientes} value={tarefa.cliente_id} onChange={v => editarTarefa({ cliente_id: v, ordem_servico_id: '' })} onRecarregar={onRecarregar} />
             <Campo label="Vincular a uma OS (opcional) — ex.: compra ou orçamento de tecido" value={tarefa.ordem_servico_id} onChange={v => { const o = os.find(x => x.id === v); setTarefa(p => ({ ...p, ordem_servico_id: v, cliente_id: o ? o.cliente_id : p.cliente_id })); }} options={os.filter(o => o.status_idx < 22 || o.id === tarefa.ordem_servico_id).map(o => ({ value: o.id, label: `${o.numero || 'OS'} — ${clientes.find(c => c.id === o.cliente_id)?.nome || ''} ${o.descricao ? '· ' + o.descricao : ''}` }))} />
-            <Campo label="Responsável" value={tarefa.responsavel} onChange={v => setTarefa(p => ({ ...p, responsavel: v }))} />
+            {tarefa.tipo !== 'nota' && <Campo label="Responsável (delegar)" value={tarefa.responsavel} onChange={v => setTarefa(p => ({ ...p, responsavel: v }))} options={colaboradores.length ? [...new Set([...colaboradores.map(c => c.nome).filter(Boolean), ...(tarefa.responsavel ? [tarefa.responsavel] : [])])].map(n => ({ value: n, label: n })) : undefined} />}
             {tarefa.cliente_id && (
               <>
                 <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0 12px', fontWeight: 600, fontSize: 14, cursor: 'pointer' }}>

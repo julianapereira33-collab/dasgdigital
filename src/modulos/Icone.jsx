@@ -1,5 +1,11 @@
 // Ícones coloridos usados na barra por setores e na roleta (o mesmo desenho nos dois lugares).
 const D = {
+  nova_nota: 'M5 4h14v10l-6 6H5z M13 20v-6h6 M12 7v6 M9 10h6',
+  novo_lembrete: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4z M10 20a2 2 0 0 0 4 0',
+  novo_agendamento: 'M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5 M12 13v5 M9.5 15.5h5',
+  atendimentos: 'M4 5h6v4H4z M14 5h6v4h-6z M4 15h6v4H4z M7 9v6 M10 7h4 M17 9v4h-7',
+  links: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  esteiras: 'M3 6h18 M3 12h18 M3 18h18 M7 4v4 M13 10v4 M17 16v4',
   dashboard: 'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z',
   central: 'M4 20l1.3-4A8 8 0 1 1 8 18.7z M8.5 11h.01 M12 11h.01 M15.5 11h.01',
   agenda: 'M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5',

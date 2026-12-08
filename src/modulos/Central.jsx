@@ -14,12 +14,14 @@ const dataCurta = (iso) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-d
 const dataDia = (iso) => { const d = new Date(iso), h = new Date(), o = new Date(Date.now() - 86400000); const igual = (a, b) => a.toDateString() === b.toDateString(); return igual(d, h) ? 'Hoje' : igual(d, o) ? 'Ontem' : d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }); };
 
 const CANAIS = [
-  { id: 'whatsapp', nome: 'WhatsApp', cor: '#25D366', icone: '💬' },
-  { id: 'instagram', nome: 'Instagram', cor: '#E1306C', icone: '📷' },
-  { id: 'facebook', nome: 'Facebook', cor: '#1877F2', icone: '👍' },
-  { id: 'tiktok', nome: 'TikTok', cor: '#111111', icone: '🎵' },
+  { id: 'whatsapp', nome: 'WhatsApp', cor: '#25D366', icone: '' },
+  { id: 'instagram', nome: 'Instagram', cor: '#E1306C', icone: '' },
+  { id: 'facebook', nome: 'Facebook', cor: '#1877F2', icone: '' },
+  { id: 'tiktok', nome: 'TikTok', cor: '#111111', icone: '' },
 ];
-const iconeCanal = (id) => (CANAIS.find(c => c.id === (id || 'whatsapp')) || CANAIS[0]);
+// Marketplaces: quando um fluxo do n8n gravar perguntas com canal = 'mercadolivre', 'shopee' etc., a aba aparece sozinha.
+const MARKETPLACES = { mercadolivre: 'Mercado Livre', shopee: 'Shopee', amazon: 'Amazon', magalu: 'Magalu', shein: 'Shein', elo7: 'Elo7' };
+const iconeCanal = (id) => CANAIS.find(c => c.id === (id || 'whatsapp')) || { id, nome: MARKETPLACES[id] || id, cor: '#9a7a2c', icone: '' };
 const STATUS_CONVERSA = { lead_novo: ['Lead novo', '#f59e0b'], cliente: ['Cliente', '#16a34a'], lead: ['Lead', '#6366f1'] };
 const STATUS_LEAD = { novo: ['Novo', '#f59e0b'], qualificando: ['Qualificando', '#6366f1'], convertido: ['Convertido', '#22c55e'], perdido: ['Perdido', '#6b7280'] };
 const CATEGORIAS_BASE = [
@@ -36,7 +38,7 @@ const COMO_CONECTAR = {
 export default function Central({ conversas, leads, agenda, tarefas, clientes, os, quizEnvios = [], servicos, respostas, conhecimento, canais, promptPrincipal, bancoPendente, onRecarregar, onNavegar, abaInicial, onAbriu }) {
   const [aba, setAba] = useState(abaInicial || 'painel');
   useEffect(() => { onAbriu?.(); }, []);
-  const [canalSel, setCanalSel] = useState('whatsapp');
+  const [canalSel, setCanalSel] = useState('todos');
   const [convSel, setConvSel] = useState(null);
   const [filtro, setFiltro] = useState('todos');
   const [mensagens, setMensagens] = useState([]);
@@ -65,7 +67,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
     return 'lead_novo';
   };
   // Funil da conversa: atendimento marcado = lead convertido; sem atendimento e parada há dias = declinou.
-  const TEMPS = { quente: ['🔥', 'Quente', '#dc2626'], morno: ['🌤️', 'Morno', '#d97706'], frio: ['❄️', 'Frio', '#2563eb'], declinou: ['💤', 'Declinou', '#6b7280'] };
+  const TEMPS = { quente: ['· quente', 'Quente', '#dc2626'], morno: ['· morno', 'Morno', '#d97706'], frio: ['· frio', 'Frio', '#2563eb'], declinou: ['· declinou', 'Declinou', '#6b7280'] };
   const funilDe = (c) => {
     const cli = clientes.find(x => mesmoTel(x.telefone, c.telefone));
     const marcado = !!cli && agenda.some(a => a.cliente_id === cli.id && a.status !== 'cancelado' && (a.departamento || 'clientes') === 'clientes');
@@ -75,7 +77,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
     const aguardaHumano = c.julia_ativa === false && c.ultima_dir === 'in';
     return { marcado, temp: marcado ? null : temp, aguardaHumano };
   };
-  const conversasCanal = useMemo(() => conversas.filter(c => (c.canal || 'whatsapp') === canalSel), [conversas, canalSel]);
+  const conversasCanal = useMemo(() => (canalSel === 'todos' ? conversas : conversas.filter(c => (c.canal || 'whatsapp') === canalSel)), [conversas, canalSel]);
   const convsFiltradas = conversasCanal.filter(c => {
     const s = statusDe(c);
     if (filtro === 'leads') return s !== 'cliente';
@@ -261,9 +263,9 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
       {/* ═════ PAINEL ═════ */}
       {aba === 'painel' && (
         <div>
-          <TarefasPorAgenda tarefas={tarefas} onAbrir={() => onNavegar?.('notas')} />
+          <TarefasPorAgenda tarefas={tarefas} onAbrir={() => onNavegar?.('agenda')} />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14, marginBottom: 24 }}>
-            {atalhosCard(conversas.filter(c => funilDe(c).aguardaHumano).length, '🙋 Aguardando humano', '#dc2626', () => { setAba('conversas'); setFiltro('humano'); })}
+            {atalhosCard(conversas.filter(c => funilDe(c).aguardaHumano).length, 'Aguardando humano', '#dc2626', () => { setAba('conversas'); setFiltro('humano'); })}
             {atalhosCard(naoLidasTotal, 'Conversas aguardando você', '#f59e0b', () => { setAba('conversas'); setFiltro('sem_resposta'); })}
             {atalhosCard(eventosHoje.length, 'Compromissos hoje', '#c4a45a', () => onNavegar?.('agenda'))}
             {atalhosCard(aguardandoConfirmacao.length, 'Aguardando confirmação', '#3b82f6', () => onNavegar?.('agenda'))}
@@ -311,13 +313,13 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
         <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: 20 }}>
           <div>
             <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-              {CANAIS.map(c => {
-                const n = conversas.filter(x => (x.canal || 'whatsapp') === c.id).length;
-                return <button key={c.id} onClick={() => { setCanalSel(c.id); setConvSel(null); }} style={{ flex: '1 1 70px', padding: '7px 4px', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: 12, cursor: 'pointer', background: canalSel === c.id ? c.cor : '#f3f4f6', color: canalSel === c.id ? '#fff' : '#374151' }}>{c.icone} {c.nome}{n > 0 ? ` (${n})` : ''}</button>;
+              {[{ id: 'todos', nome: 'Todas', cor: '#111' }, ...CANAIS, ...[...new Set(conversas.map(x => x.canal).filter(id => id && !CANAIS.some(c => c.id === id)))].map(iconeCanal)].map(c => {
+                const n = c.id === 'todos' ? conversas.length : conversas.filter(x => (x.canal || 'whatsapp') === c.id).length;
+                return <button key={c.id} onClick={() => { setCanalSel(c.id); setConvSel(null); }} style={{ flex: '1 1 70px', padding: '7px 4px', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: 12, cursor: 'pointer', background: canalSel === c.id ? c.cor : '#f3f4f6', color: canalSel === c.id ? '#fff' : '#374151' }}>{c.nome}{n > 0 ? ` (${n})` : ''}</button>;
               })}
             </div>
             <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-              {[['todos', 'Todos'], ['leads', 'Leads'], ['clientes', 'Clientes'], ['sem_resposta', 'Sem resposta'], ['humano', '🙋 Aguardando humano'], ['quentes', '🔥 Quentes'], ['agendados', '✅ Com atendimento'], ['declinaram', '💤 Declinaram']].map(([f, l]) => (
+              {[['todos', 'Todos'], ['leads', 'Leads'], ['clientes', 'Clientes'], ['sem_resposta', 'Sem resposta'], ['humano', 'Aguardando humano'], ['quentes', 'Quentes'], ['agendados', 'Com atendimento'], ['declinaram', 'Declinaram']].map(([f, l]) => (
                 <button key={f} onClick={() => setFiltro(f)} style={{ padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 600, cursor: 'pointer', background: filtro === f ? '#111' : '#f3f4f6', color: filtro === f ? '#fff' : '#374151', border: 'none' }}>{l}</button>
               ))}
             </div>
@@ -327,7 +329,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
                 return (
                   <div key={c.id} onClick={() => { setConvSel(c); setErro(''); setTexto(''); }} style={{ padding: '12px 14px', cursor: 'pointer', borderBottom: i < convsFiltradas.length - 1 ? '1px solid #f3f4f6' : 'none', background: convSel?.id === c.id ? '#fef9f0' : '#fff' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
-                      <span style={{ fontWeight: 700, fontSize: 14 }}><span title={iconeCanal(c.canal).nome} style={{ marginRight: 6 }}>{iconeCanal(c.canal).icone}</span>{c.nome}{(() => { const f = funilDe(c); return f.temp ? <span title={'Lead ' + TEMPS[f.temp][1].toLowerCase()} style={{ marginLeft: 6 }}>{TEMPS[f.temp][0]}</span> : <span title="Atendimento marcado (lead convertido)" style={{ marginLeft: 6 }}>✅</span>; })()}</span>
+                      <span style={{ fontWeight: 700, fontSize: 14 }}>{c.nome}{canalSel === 'todos' && <span style={{ marginLeft: 6, fontWeight: 400, fontSize: 12, color: '#6b7280' }}>· {iconeCanal(c.canal).nome}</span>}{(() => { const f = funilDe(c); return f.temp ? <span title={'Lead ' + TEMPS[f.temp][1].toLowerCase()} style={{ marginLeft: 6 }}>{TEMPS[f.temp][0]}</span> : <span title="Atendimento marcado (lead convertido)" style={{ marginLeft: 6, fontWeight: 400, color: '#16a34a' }}>· cliente</span>; })()}</span>
                       <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                         <span style={{ fontSize: 11, color: '#9ca3af' }} title={c.ultima_em ? dataCurta(c.ultima_em) + ' ' + hora(c.ultima_em) : ''}>{c.ultima_em ? dataCurta(c.ultima_em) + ' · ' + hora(c.ultima_em) : c.tempo}</span>
                         {c.nao_lidas > 0 && <span style={{ background: '#c4a45a', color: '#fff', borderRadius: 10, padding: '1px 7px', fontSize: 11, fontWeight: 700 }}>{c.nao_lidas}</span>}
@@ -336,7 +338,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
                     <div style={{ fontSize: 13, color: '#6b7280', marginBottom: 5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.ultima_msg}</div>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       <Badge label={rot} color={cor} />
-                      {funilDe(c).aguardaHumano && <Badge label="🙋 Aguardando humano" color="#dc2626" />}
+                      {funilDe(c).aguardaHumano && <Badge label="Aguardando humano" color="#dc2626" />}
                       {funilDe(c).marcado && <Badge label="Atendimento marcado" color="#16a34a" />}
                       {funilDe(c).temp === 'declinou' && <Badge label="Declinou" color="#6b7280" />}
                     </div>
@@ -345,7 +347,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
               })}
               {convsFiltradas.length === 0 && (
                 <div style={{ padding: 24, textAlign: 'center', color: '#9ca3af', fontSize: 13 }}>
-                  {canalSel === 'whatsapp' ? 'Nenhuma conversa neste filtro.' : <>Nenhuma conversa de {CANAIS.find(c => c.id === canalSel).nome} ainda. <br /><button onClick={() => setAba('canais')} style={{ marginTop: 8, border: 'none', background: 'none', color: '#c4a45a', textDecoration: 'underline', cursor: 'pointer' }}>Ver como conectar</button></>}
+                  {['whatsapp', 'todos'].includes(canalSel) ? 'Nenhuma conversa neste filtro.' : <>Nenhuma conversa de {iconeCanal(canalSel).nome} ainda. <br /><button onClick={() => setAba('canais')} style={{ marginTop: 8, border: 'none', background: 'none', color: '#c4a45a', textDecoration: 'underline', cursor: 'pointer' }}>Ver como conectar</button></>}
                 </div>
               )}
             </div>
@@ -358,7 +360,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
               <Card>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14, gap: 10, flexWrap: 'wrap' }}>
                   <div>
-                    <h3 style={{ fontSize: 18, fontWeight: 700 }}><span title={iconeCanal(convSel.canal).nome} style={{ marginRight: 8 }}>{iconeCanal(convSel.canal).icone}</span>{convSel.nome}</h3>
+                    <h3 style={{ fontSize: 18, fontWeight: 700 }}>{convSel.nome} <span style={{ fontSize: 13, fontWeight: 400, color: "#6b7280" }}>· {iconeCanal(convSel.canal).nome}</span></h3>
                     <div style={{ color: '#6b7280', fontSize: 13 }}>{convSel.telefone}</div>
                   </div>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -366,7 +368,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
                       <option value="">{TEMPS[funilDe(convSel).temp]?.[0]} Automática</option>
                       {Object.entries(TEMPS).map(([k, t]) => <option key={k} value={k}>{t[0]} {t[1]}</option>)}
                     </select>}
-                    <button onClick={alternarJulia} title="Liga/desliga o atendimento automático da Júlia nesta conversa" style={{ padding: '6px 12px', borderRadius: 20, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700, background: juliaAtiva ? '#dcfce7' : '#fee2e2', color: juliaAtiva ? '#16a34a' : '#dc2626' }}>{juliaAtiva ? '🟢 Júlia ativa' : '🔴 Júlia pausada'}</button>
+                    <button onClick={alternarJulia} title="Liga/desliga o atendimento automático da Júlia nesta conversa" style={{ padding: '6px 12px', borderRadius: 20, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700, background: juliaAtiva ? '#dcfce7' : '#fee2e2', color: juliaAtiva ? '#16a34a' : '#dc2626' }}>{juliaAtiva ? 'Júlia ativa' : 'Júlia pausada'}</button>
                     {(convSel.canal || 'whatsapp') === 'whatsapp' && <a href={`https://wa.me/${digitos(convSel.telefone)}`} target="_blank" rel="noreferrer"><BtnSecondary small>Abrir no WhatsApp</BtnSecondary></a>}
                     {statusDe(convSel) === 'lead_novo' && <BtnSecondary small onClick={() => leadDaConversa(convSel)}>Abrir atendimento</BtnSecondary>}
                     {statusDe(convSel) === 'lead' && <BtnPrimary small disabled={ocupado} onClick={() => virarCliente(leads.find(l => mesmoTel(l.telefone, convSel.telefone)))}>Virar cliente + abrir OS</BtnPrimary>}
@@ -424,7 +426,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
                       <BtnSecondary small onClick={() => setMostrarAtalhos(v => !v)}>Respostas</BtnSecondary>
                       <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={2} disabled={enviando}
                         onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarMensagem(); } }}
-                        placeholder={alvoComentario ? 'Resposta pública ao comentário (Enter envia)' : `Mensagem direta no ${CANAIS.find(c => c.id === convSel.canal).nome} (Enter envia)`}
+                        placeholder={alvoComentario ? 'Resposta pública ao comentário (Enter envia)' : `Mensagem direta no ${iconeCanal(convSel.canal).nome} (Enter envia)`}
                         style={{ flex: 1, padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 14, fontFamily: 'inherit', resize: 'vertical' }} />
                       <BtnPrimary small onClick={enviarMensagem} disabled={enviando || !texto.trim()}>{enviando ? 'Enviando...' : 'Enviar'}</BtnPrimary>
                     </div>
@@ -435,7 +437,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
                       </div>
                     )}
                   </>
-                ) : <Aviso tipo="info">A resposta direta por {CANAIS.find(c => c.id === (convSel.canal || 'whatsapp')).nome} será ligada junto com a conexão do canal (aba Canais).</Aviso>}
+                ) : <Aviso tipo="info">A resposta direta por {iconeCanal(convSel.canal).nome} será ligada junto com a conexão do canal (aba Canais).</Aviso>}
               </Card>
             )}
           </div>

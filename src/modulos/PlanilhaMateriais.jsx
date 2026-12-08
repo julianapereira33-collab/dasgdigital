@@ -16,7 +16,7 @@ const td = { padding: '6px 8px', borderTop: '1px solid #f3f4f6', fontSize: 13 };
 const inp = { padding: '7px 8px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 13, fontFamily: 'inherit', boxSizing: 'border-box' };
 
 // Pode receber a lista de fora (orçamento) ou carregar sozinha (Criação).
-export default function PlanilhaMateriais({ osId, materiais: deFora, setMateriais: setDeFora, onMudou: avisarMudou, bloqueada, titulo = 'Tecidos e materiais' }) {
+export default function PlanilhaMateriais({ osId, orcamentoId = null, materiais: deFora, setMateriais: setDeFora, onMudou: avisarMudou, bloqueada, titulo = 'Tecidos e materiais' }) {
   const [proprios, setProprios] = useState([]);
   const materiais = deFora ?? proprios;
   const setMateriais = setDeFora ?? setProprios;
@@ -30,10 +30,11 @@ export default function PlanilhaMateriais({ osId, materiais: deFora, setMateriai
 
   const onMudou = useCallback(async () => {
     if (avisarMudou) return avisarMudou();
-    const { data, error } = await supabase.from('os_materiais').select('*').eq('ordem_servico_id', osId).order('created_at');
+    const base = supabase.from('os_materiais').select('*');
+    const { data, error } = await (osId ? base.eq('ordem_servico_id', osId) : base.eq('orcamento_id', orcamentoId)).order('created_at');
     if (error) setErro(error.message); else setProprios(data || []);
-  }, [avisarMudou, osId]);
-  useEffect(() => { if (!deFora) onMudou(); }, [osId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [avisarMudou, osId, orcamentoId]);
+  useEffect(() => { if (!deFora) onMudou(); }, [osId, orcamentoId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     (async () => {
       const { data, error } = await supabase.from('produtos').select('*').eq('modalidade', 'venda_metro').order('nome');
@@ -44,7 +45,7 @@ export default function PlanilhaMateriais({ osId, materiais: deFora, setMateriai
 
   async function inserir(linha) {
     setOcupado(true); setErro('');
-    const { error } = await supabase.from('os_materiais').insert({ ordem_servico_id: osId, ...linha });
+    const { error } = await supabase.from('os_materiais').insert({ ordem_servico_id: osId || null, orcamento_id: osId ? null : orcamentoId, ...linha });
     setOcupado(false);
     if (error) { setErro(error.message); return false; }
     await onMudou(); return true;

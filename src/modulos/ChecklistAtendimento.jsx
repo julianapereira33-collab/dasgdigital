@@ -169,7 +169,7 @@ export default function ChecklistAtendimento({ os, cliente, agenda, quizEnvios, 
       </Passo>
 
       <Passo ok={!!os.meet_enviado_em} titulo="Chamada de vídeo pelo WhatsApp" detalhe={os.meet_enviado_em ? `Aviso enviado em ${fmtDateTime(os.meet_enviado_em)}` : 'Cliente ainda não avisada.'}>
-        <BtnSecondary small disabled={semZap} onClick={() => abrirChamadaWhatsApp(cliente?.telefone)}>📹 Chamar por vídeo</BtnSecondary>{' '}
+        <BtnSecondary small disabled={semZap} onClick={() => abrirChamadaWhatsApp(cliente?.telefone)}>Chamar por vídeo</BtnSecondary>{' '}
         <BtnPrimary small disabled={semZap || !!ocupado} onClick={avisarVideo}>{ocupado === 'meet' ? 'Enviando...' : os.meet_enviado_em ? 'Reenviar aviso' : 'Avisar a cliente'}</BtnPrimary>
       </Passo>
 

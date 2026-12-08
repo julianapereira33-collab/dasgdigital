@@ -197,7 +197,7 @@ function FormTecido({ inicial, paleta, pendencias, onSalvar, onFoto, onVitrine }
           <div style={{ fontSize: 13, marginBottom: 8 }}>Gerar imagens de vitrine com IA a partir da foto original (salve antes). Status: <b>{f.status_fotos || '—'}</b></div>
           <Campo label="WhatsApp que recebe as imagens para aprovar" value={phone} onChange={setPhone} placeholder="5514999999999" />
           <Campo label="Observação para a IA (opcional)" value={obs} onChange={setObs} placeholder="Ex.: fundo neutro, destacar o brilho" />
-          <BtnPrimary small onClick={() => rodar(() => onVitrine(f, phone.replace(/\D/g, ''), obs))} disabled={ocupado}>✨ Gerar vitrine IA</BtnPrimary>
+          <BtnPrimary small onClick={() => rodar(() => onVitrine(f, phone.replace(/\D/g, ''), obs))} disabled={ocupado}>Gerar vitrine IA</BtnPrimary>
         </div>)}
     </div>
   );
