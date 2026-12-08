@@ -17,14 +17,22 @@ import Processos from './modulos/Processos.jsx';
 import CriacaoOS from './modulos/Criacao.jsx';
 import Mural from './modulos/Mural.jsx';
 import MenuTopo from './modulos/MenuTopo.jsx';
+import Hoje from './modulos/Hoje.jsx';
+import Atendimentos from './modulos/Atendimentos.jsx';
+import EsteirasConfig from './modulos/EsteirasConfig.jsx';
+import LinksVenda from './modulos/LinksVenda.jsx';
+import AcoesRapidas from './modulos/AcoesRapidas.jsx';
 import Roleta from './modulos/Roleta.jsx';
+import { Vouchers, Parceiras, VendasAfiliadas } from './modulos/Parcerias.jsx';
 import Financeiro from './modulos/Financeiro.jsx';
 import FichasTecnicas from './modulos/FichasTecnicas.jsx';
 import CentralCompras from './modulos/CentralCompras.jsx';
 import Relatorios from './modulos/Relatorios.jsx';
+import CadastroTecidos from './modulos/CadastroTecidos.jsx';
 import React, { useState, useRef, useEffect } from 'react';
 import { supabase } from './lib/supabaseClient.js';
 import CadastroProduto from './modulos/CadastroProduto.jsx';
+import SiteLoja from './modulos/SiteLoja.jsx';
 import Central from './modulos/Central.jsx';
 import Infoprodutos from './modulos/Infoprodutos.jsx';
 import Escola from './modulos/Escola.jsx';
@@ -967,11 +975,17 @@ export default function DasGCRM() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  const [pagina, setPagina] = useState('dashboard');
+  const [pagina, setPagina] = useState('hoje');
   const [abaCentral, setAbaCentral] = useState(null);
   const [osFocoId, setOsFocoId] = useState('');
   const abrirOS = (id) => { setOsFocoId(id); setPagina('os'); };
   const [foco, setFoco] = useState({ clienteId: '', tick: 0 });
+  const [rapido, setRapido] = useState({ tipo: null, inicial: {} });
+  const abrirRapido = (tipo, inicial = {}) => setRapido({ tipo, inicial });
+  const [focoAt, setFocoAt] = useState({ id: null, tick: 0, novo: 0 });
+  const abrirAtendimento = (id) => { setFocoAt(f => ({ ...f, id, tick: f.tick + 1 })); setPagina('atendimentos'); };
+  const [abaAgenda, setAbaAgenda] = useState({ aba: null, tick: 0 });
+  const navegar = (pg, opcoes) => { if (pg === 'atendimentos' && opcoes?.novo) setFocoAt(f => ({ ...f, novo: f.novo + 1 })); if (pg === 'agenda') setAbaAgenda(a => ({ aba: opcoes?.aba || null, tick: a.tick + 1 })); setPagina(pg); };
   const abrirCom = (pagina, clienteId) => { setFoco(f => ({ clienteId, tick: f.tick + 1 })); setPagina(pagina); };
   const [chatAberto, setChatAberto] = useState(false);
   const [clientes, setClientes] = useState([]);
@@ -1218,44 +1232,56 @@ export default function DasGCRM() {
   };
 
   const nav = [
-    { id: 'central', label: 'Central de Atendimento', dot: conversas.filter(c => c.nao_lidas > 0).length },
-    { id: 'dashboard', label: 'Visão geral' },
-    { id: 'agenda', label: 'Agenda e Tarefas' },
+    { id: 'hoje', label: 'Painel do dia' },
+    { id: 'atendimentos', label: 'Atendimentos' },
+    { id: 'links', label: 'Links para enviar' },
+    { id: 'esteiras', label: 'Esteiras' },
+    { id: 'central', label: 'Conversas', dot: conversas.filter(c => c.nao_lidas > 0).length },
+    { id: 'dashboard', label: 'Mapa geral' },
+    { id: 'agenda', label: 'Agenda (notas, tarefas e eventos)' },
     { id: 'fluxo', label: 'Fluxo de Atendimento' },
-    { id: 'atendimento', label: 'Atendimento (tipo, pagamento, quiz)', dot: quizEnvios.filter(q => q.status === 'respondido' && Date.now() - new Date(q.respondido_em).getTime() < 3 * 86400000).length },
+    { id: 'atendimento', label: 'Questionários', dot: quizEnvios.filter(q => q.status === 'respondido' && Date.now() - new Date(q.respondido_em).getTime() < 3 * 86400000).length },
     { id: 'clientes', label: 'Clientes' },
-    { id: 'infoprodutos', label: 'Infoprodutos' },
+    { id: 'infoprodutos', label: 'Digitais (Cakto)' },
     { id: 'escola', label: 'Escola (cursos e matrículas)' },
-    { id: 'cadastros', label: 'Colaboradores e departamentos' },
+    { id: 'cadastros', label: 'Usuários e departamentos' },
     { id: 'logins', label: 'Logins e senha' },
     { id: 'integracoes', label: 'Integrações' },
     { id: 'consultoria', label: 'Consultoria', dot: quizEnvios.filter(q => q.status === 'respondido' && Date.now() - new Date(q.respondido_em).getTime() < 3 * 86400000).length },
     { id: 'criacao', label: 'Criação' },
     { id: 'orcamentos', label: 'Orçamentos' },
-    { id: 'pedidosvenda', label: 'Pedidos de Venda' },
+    { id: 'pedidosvenda', label: 'Pedidos' },
+    { id: 'vouchers', label: 'Vouchers' },
+    { id: 'parceiras', label: 'Parceiras' },
+    { id: 'afiliadas', label: 'Vendas por afiliada' },
     { id: 'processos', label: 'Processos (OS abertas)' },
-    { id: 'os', label: 'Ordem de Serviço' },
-    { id: 'provas', label: 'Provas e Entrega' },
+    { id: 'os', label: 'Ordens de serviço' },
+    { id: 'provas', label: 'Provas e entrega' },
     { id: 'financeiro', label: 'Financeiro' },
-    { id: 'compras', label: 'Central de Compras' },
-    { id: 'fichas', label: 'Fichas Técnicas' },
+    { id: 'compras', label: 'Compras' },
+    { id: 'fichas', label: 'Fichas técnicas' },
+    { id: 'tecidos', label: 'Tecidos' },
     { id: 'marketing', label: 'Central de Marketing' },
     { id: 'feedback', label: 'Feedback' },
-    { id: 'relatorios', label: 'Relatórios' },
+    { id: 'relatorios', label: 'Resultados' },
     { id: 'servicos', label: 'Serviços' },
+    { id: 'site', label: 'Site e Loja' },
     { id: 'produtos', label: 'Produtos', dot: produtos.filter(p => (p.status_geral || 'em_aprovacao') === 'em_aprovacao').length },
-    { id: 'notas', label: 'Notas e Tarefas', dot: tarefas.filter(t => t.departamento !== 'financeira' && t.status !== 'concluida' && t.prazo && t.prazo <= new Date().toLocaleDateString('sv-SE')).length },
+    { id: 'notas', label: 'Tarefas', dot: tarefas.filter(t => t.departamento !== 'financeira' && t.status !== 'concluida' && t.prazo && t.prazo <= new Date().toLocaleDateString('sv-SE')).length },
   ];
+  // Menu enxuto (plano 05/12/2026): 7 itens em texto + Cadastros e Ajustes no canto.
+  // Fora do menu, mas ainda no código: Fluxo de Atendimento, Processos, Central de Marketing e Feedback.
   const GRUPOS = [
-    { titulo: 'Painel', ids: ['dashboard', 'relatorios', 'notas', 'fluxo'] },
-    { titulo: '1 · Atendimento', ids: ['central', 'atendimento', 'agenda'] },
-    { titulo: '2 · Cadastro', ids: ['clientes', 'produtos', 'tecidos', 'servicos', 'infoprodutos'] },
-    { titulo: '3 · Consultoria e Criação', ids: ['consultoria', 'criacao'] },
-    { titulo: '4 · Orçamento e Venda', ids: ['orcamentos', 'pedidosvenda'] },
-    { titulo: '5 · Ordem de Serviço', ids: ['os', 'fichas', 'provas', 'compras'] },
-    { titulo: 'Gestão', ids: ['processos', 'financeiro', 'marketing', 'feedback'] },
+    { titulo: 'Painel', ids: ['hoje'] },
+    { titulo: 'Central de atendimento', ids: ['central', 'agenda', 'links'] },
+    { titulo: 'Atendimentos', ids: ['atendimentos'] },
+    { titulo: 'Clientes', ids: ['clientes'] },
+    { titulo: 'Vendas', ids: ['orcamentos', 'pedidosvenda', 'infoprodutos', 'vouchers', 'parceiras', 'afiliadas'] },
+    { titulo: 'Ateliê', ids: ['os', 'atendimento', 'consultoria', 'criacao', 'fichas', 'provas', 'compras'] },
     { titulo: 'Escola', ids: ['escola'] },
-    { titulo: 'Configurações', engrenagem: true, ids: ['cadastros', 'logins', 'integracoes'] },
+    { titulo: 'Financeiro', ids: ['financeiro', 'relatorios', 'dashboard'] },
+    { titulo: 'Cadastros', canto: true, ids: ['produtos', 'servicos', 'site'] },
+    { titulo: 'Ajustes', canto: true, ids: ['esteiras', 'cadastros', 'logins', 'integracoes'] },
   ].map(g => ({ ...g, itens: g.ids.map(id => nav.find(n => n.id === id)).filter(Boolean) }));
 
   const renderPagina = () => {
@@ -1263,13 +1289,21 @@ export default function DasGCRM() {
       case 'central': return <Central abaInicial={abaCentral} onAbriu={() => setAbaCentral(null)} conversas={conversas} leads={leads} agenda={agenda} tarefas={tarefas} clientes={clientes} os={os} quizEnvios={quizEnvios}
         servicos={MOCK_SERVICOS} respostas={respostas} conhecimento={conhecimento} canais={canais} promptPrincipal={promptPrincipal}
         bancoPendente={bancoPendente} onRecarregar={recarregar} onNavegar={setPagina} />;
+      case 'hoje': return <Hoje email={session.user.email} conversas={conversas} agenda={agenda} tarefas={tarefas} os={os} clientes={clientes} quizEnvios={quizEnvios} onNavegar={navegar} onAbrirOS={abrirOS} onAbrirAtendimento={abrirAtendimento} onRapido={abrirRapido} />;
+      case 'atendimentos': return <Atendimentos clientes={clientes} os={os} onRecarregar={recarregar} onNavegar={setPagina} onAbrirOS={abrirOS} onRapido={abrirRapido} focoId={focoAt.id} focoTick={focoAt.tick} novoTick={focoAt.novo} />;
+      case 'esteiras': return <EsteirasConfig />;
+      case 'links': return <LinksVenda />;
+      case 'vouchers': return <Vouchers />;
+      case 'parceiras': return <Parceiras />;
+      case 'afiliadas': return <VendasAfiliadas />;
       case 'produtos': return <CadastroProduto produtos={produtos} produtoFotos={produtoFotos} produtoVariantes={produtoVariantes}
         onAprovar={aprovarProduto} onRefazerFotos={refazerFotosProduto} onSalvarProduto={salvarProduto}
         onSalvarVariante={salvarVariante} onRemoverVariante={removerVariante} onEscolherMosaico={escolherMosaico} />;
       case 'dashboard': return <Painel onRecarregar={recarregar} os={os} clientes={clientes} leads={leads} agenda={agenda} provas={provas} quizEnvios={quizEnvios} tarefas={tarefas} produtos={produtos} onNavegar={setPagina} onAbrirOS={abrirOS} />;
-      case 'agenda': return <AgendaTarefas agenda={agenda} tarefas={tarefas} clientes={clientes} os={os} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={setPagina} />;
-      case 'notas': return <Mural tarefas={tarefas} colaboradores={colaboradores} clientes={clientes} onRecarregar={recarregar} onNavegar={setPagina} />;
+      case 'agenda': return <AgendaTarefas key={'ag' + abaAgenda.tick} abaInicial={abaAgenda.aba} agenda={agenda} tarefas={tarefas} clientes={clientes} os={os} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={setPagina} email={session.user.email} colaboradores={colaboradores} />;
+      case 'notas': return <Mural tarefas={tarefas} colaboradores={colaboradores} clientes={clientes} onRecarregar={recarregar} onNavegar={setPagina} email={session.user.email} />;
       case 'servicos': return <Servicos />;
+      case 'site': return <SiteLoja />;
       case 'logins': return <Logins email={session.user.email} onNavegar={setPagina} />;
       case 'integracoes': return <Integracoes onAbrirCentral={(aba) => { setAbaCentral(aba); setPagina('central'); }} />;
       case 'fluxo': return <FluxoPainel os={os} clientes={clientes} provas={provas} agenda={agenda} quizEnvios={quizEnvios} tarefas={tarefas} onAbrirOS={abrirOS} />;
@@ -1277,21 +1311,22 @@ export default function DasGCRM() {
       case 'cadastros': return <Cadastros departamentos={departamentos} colaboradores={colaboradores} onRecarregar={recarregar} />;
       case 'infoprodutos': return <Infoprodutos clientes={clientes} onRecarregar={recarregar} onNavegar={setPagina} />;
       case 'escola': return <Escola clientes={clientes} onRecarregar={recarregar} />;
-      case 'consultoria': return <Consultoria clientes={clientes} os={os} agenda={agenda} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={setPagina} />;
+      case 'consultoria': return <Consultoria clientes={clientes} os={os} agenda={agenda} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={navegar} />;
       case 'criacao': return <CriacaoOS os={os} clientes={clientes} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={setPagina} />;
       case 'orcamentos': return <OrcamentosOS os={os} clientes={clientes} onRecarregar={recarregar} />;
-      case 'atendimento': return <Atendimento canais={canais} clienteFocoId={foco.clienteId} focoTick={foco.tick} clientes={clientes} os={os} agenda={agenda} tarefas={tarefas} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={setPagina} />;
+      case 'atendimento': return <Atendimento canais={canais} clienteFocoId={foco.clienteId} focoTick={foco.tick} clientes={clientes} os={os} agenda={agenda} tarefas={tarefas} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={navegar} />;
       case 'os': return <OrdemServico os={os} clientes={clientes} colaboradores={colaboradores} osFocoId={osFocoId} quizEnvios={quizEnvios} agenda={agenda} onRecarregar={recarregar} onNavegar={setPagina} />;
       case 'pedidosvenda': return <PedidosVenda clientes={clientes} os={os} produtos={produtos} clienteNovoId={foco.clienteId} abrirTick={foco.tick} onRecarregar={recarregar} />;
       case 'processos': return <Processos os={os} clientes={clientes} onAbrirCliente={(o) => abrirOS(o.id)} />;
       case 'provas': return <ProvasOS os={os} clientes={clientes} onRecarregar={recarregar} />;
       case 'financeiro': return <Financeiro clientes={clientes} os={os} />;
       case 'compras': return <CentralCompras clientes={clientes} os={os} />;
+      case 'tecidos': return <CadastroTecidos />;
       case 'fichas': return <FichasTecnicas os={os} clientes={clientes} colaboradores={colaboradores} onNavegar={setPagina} />;
       case 'marketing': return <Marketing os={os} clientes={clientes} />;
       case 'feedback': return <FeedbackMod feedbacks={feedbacks} clientes={clientes} os={os} />;
       case 'relatorios': return <Relatorios os={os} clientes={clientes} />;
-      default: return <Painel onRecarregar={recarregar} os={os} clientes={clientes} leads={leads} agenda={agenda} provas={provas} quizEnvios={quizEnvios} tarefas={tarefas} produtos={produtos} onNavegar={setPagina} onAbrirOS={abrirOS} />;
+      default: return <Hoje email={session.user.email} conversas={conversas} agenda={agenda} tarefas={tarefas} os={os} clientes={clientes} quizEnvios={quizEnvios} onNavegar={navegar} onAbrirOS={abrirOS} onAbrirAtendimento={abrirAtendimento} onRapido={abrirRapido} />;
     }
   };
 
@@ -1306,13 +1341,14 @@ export default function DasGCRM() {
     <>
       <style>{css}</style>
       <div style={{ minHeight: '100vh', background: '#f9fafb' }}>
-        <MenuTopo grupos={GRUPOS} pagina={pagina} onNavegar={setPagina} logo={`data:image/jpeg;base64,${LOGO_B64}`} email={session.user.email} onSair={() => supabase.auth.signOut()} />
+        <MenuTopo grupos={GRUPOS} pagina={pagina} onNavegar={setPagina} logo={`data:image/jpeg;base64,${LOGO_B64}`} email={session.user.email} onSair={() => supabase.auth.signOut()} onDuvidas={() => setChatAberto(true)} />
         <main style={{ padding: '24px 24px 110px' }}>
           {renderPagina()}
         </main>
       </div>
-      <Roleta pagina={pagina} onNavegar={setPagina} onDuvidas={() => setChatAberto(true)} funcoes={nav} salvos={session.user.user_metadata?.roleta}
+      <Roleta pagina={pagina} onNavegar={setPagina} onDuvidas={() => setChatAberto(true)} onRapido={abrirRapido} funcoes={nav} salvos={session.user.user_metadata?.roleta}
         onSalvar={async (ids) => { const { error } = await supabase.auth.updateUser({ data: { roleta: ids } }); if (error) throw error; }} />
+      <AcoesRapidas tipo={rapido.tipo} inicial={rapido.inicial} clientes={clientes} os={os} colaboradores={colaboradores} email={session.user.email} onFechar={() => setRapido({ tipo: null, inicial: {} })} onSalvo={() => recarregar()} />
       <AssistenteChat aberto={chatAberto} onFechar={() => setChatAberto(false)} contexto={`Tela atual do CRM: ${(nav.find(n => n.id === pagina) || {}).label || pagina}. ${os.filter(o => o.status_idx < TOTAL_ETAPAS).length} OS abertas, ${clientes.length} clientes.`} />
     </>
   );

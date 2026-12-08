@@ -96,7 +96,7 @@ export default function LinksServicos({ clientes, clienteInicial = '', onRecarre
             </div>
             {s.slug !== 'my_paleta' && <BtnSecondary small disabled={!!ocupado} onClick={() => gerarQuiz(s)}>{ocupado === 'q' + s.slug ? 'Gerando...' : 'Link do quiz'}</BtnSecondary>}
             {s.checkout_url && <BtnSecondary small onClick={() => copiar(s.checkout_url, 'Link da Cakto copiado.')}>Copiar Cakto</BtnSecondary>}
-            {Number(s.preco_base) > 0 && <BtnSecondary small onClick={() => setEditando({ slug: s.slug, url: s.checkout_url || '' })}>{s.checkout_url ? 'Editar Cakto' : '⚠ Falta link Cakto'}</BtnSecondary>}
+            {Number(s.preco_base) > 0 && <BtnSecondary small onClick={() => setEditando({ slug: s.slug, url: s.checkout_url || '' })}>{s.checkout_url ? 'Editar Cakto' : 'Falta link Cakto'}</BtnSecondary>}
             {Number(s.preco_base) > 0 && <BtnPrimary small disabled={!!ocupado} onClick={() => cortesia(s)}>{ocupado === 'c' + s.slug ? 'Gerando...' : 'Cortesia'}</BtnPrimary>}
           </div>
           {editando?.slug === s.slug && (

@@ -1,3 +1,4 @@
+import IntegracoesVenda from './IntegracoesVenda.jsx';
 import { useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import { whatsappConfigurado } from '../lib/whatsapp.js';
@@ -72,6 +73,7 @@ export function Integracoes({ onAbrirCentral }) {
           {[['canais', 'Canais'], ['respostas', 'Respostas automáticas'], ['base', 'Base da Júlia']].map(([id, nome]) => <BtnSecondary key={id} onClick={() => onAbrirCentral(id)}>{nome}</BtnSecondary>)}
         </div>
       </Card>
+      <IntegracoesVenda />
     </div>
   );
 }

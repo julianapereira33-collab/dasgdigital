@@ -12,7 +12,7 @@ export const QUIZ_RAIOX = [
       { id: 'tres_palavras', tipo: 'texto', label: 'Como você se descreve em três palavras?' },
       { id: 'rotina', tipo: 'longo', label: 'Como é a sua rotina? (trabalho, vida social, o que você mais faz no dia a dia)' },
       { id: 'ocupacao', tipo: 'texto', label: 'Sua profissão ou ocupação' },
-      { id: 'instagram', tipo: 'texto', label: 'Seu Instagram (@)', ficha: true, ajuda: 'A Ju olha o seu perfil para entender o seu estilo de vida. Se ele for fechado, use os prints abaixo.' },
+      { id: 'instagram', tipo: 'texto', label: 'Seu Instagram (@)', ficha: true, ajuda: 'Opcional. A leitura do estilo de vida é feita com os prints que você mandar abaixo, então eles são o mais importante, principalmente se o seu perfil for fechado.' },
       { id: 'prints_instagram', tipo: 'anexo', max: 8, label: 'Prints do seu Instagram: a página do perfil e de 3 a 6 posts em que você aparece no dia a dia.', ajuda: 'A leitura do estilo de vida é feita com esses prints. Escolha fotos em que você se reconhece.' },
     ] },
   { id: 'rx_estilo', titulo: 'Seu estilo', intro: 'Não existe resposta certa: é o que combina com você.',
@@ -77,6 +77,6 @@ export const QUIZ_RAIOX = [
       { id: 'investimento', tipo: 'escolha', label: 'Quanto você costuma investir em uma peça especial?', opcoes: [['ate_500', 'Até R$ 500'], ['500_1500', 'De R$ 500 a R$ 1.500'], ['1500_3000', 'De R$ 1.500 a R$ 3.000'], ['acima_3000', 'Acima de R$ 3.000'], ['', 'Prefiro conversar sobre isso']] },
       { id: 'observacoes', tipo: 'longo', label: 'Quer me contar mais alguma coisa?' },
       { id: 'consentimento_lgpd', tipo: 'escolha', label: 'Autorizo a DAS G a usar minhas respostas e fotos exclusivamente para produzir o meu dossiê, sem divulgação.', opcoes: [['sim', 'Sim, autorizo'], ['', 'Não autorizo']] },
-      { id: 'consentimento_ia', tipo: 'escolha', soRaioX: true, label: 'Autorizo que minhas fotos, quadros do vídeo e prints do Instagram sejam analisados com apoio de inteligência artificial para a leitura de biotipo, estilo e estilo de vida, revisada pela Ju.', ajuda: 'Finalidade única: avaliar você para o seu dossiê. As imagens não ficam guardadas: são apagadas logo depois da avaliação (no máximo em 24 horas) e só o texto do dossiê fica salvo. Você pode pedir acesso, correção ou exclusão dos seus dados a qualquer momento em crm.dasgcouture.com.br/exclusao-de-dados.html.', opcoes: [['sim', 'Sim, autorizo'], ['nao', 'Não. Façam o dossiê só com as minhas respostas']] },
+      { id: 'consentimento_ia', tipo: 'escolha', soRaioX: true, label: 'Autorizo que minhas fotos, quadros do vídeo e prints do Instagram sejam analisados com apoio de inteligência artificial para a leitura de biotipo, estilo e estilo de vida. O dossiê passa por uma segunda revisão automática de qualidade e, se houver qualquer dúvida, pela Ju.', ajuda: 'Finalidade única: avaliar você para o seu dossiê. As imagens não ficam guardadas: são apagadas logo depois da avaliação (no máximo em 24 horas) e só o texto do dossiê fica salvo. Você pode pedir acesso, correção ou exclusão dos seus dados a qualquer momento em crm.dasgcouture.com.br/exclusao-de-dados.html.', opcoes: [['sim', 'Sim, autorizo'], ['nao', 'Não. Façam o dossiê só com as minhas respostas']] },
     ] },
 ];

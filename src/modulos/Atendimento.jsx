@@ -71,17 +71,16 @@ export default function Atendimento({ clientes, os, agenda, quizEnvios, clienteF
 
   const quizzes = quizEnvios.filter(q => filtroQuiz === 'todos' || (filtroQuiz === 'respondidos' ? q.status === 'respondido' : q.status !== 'respondido'));
   const precisamQuiz = os.filter(o => tipoDaOS(o).quiz && o.status_idx <= 6 && !quizEnvios.some(q => q.ordem_servico_id === o.id));
-  const proximos = agenda.filter(a => (a.departamento || 'clientes') === 'clientes' && a.status !== 'cancelado' && new Date(a.data_hora) >= new Date(Date.now() - 3600000)).sort((a, b) => new Date(a.data_hora) - new Date(b.data_hora)).slice(0, 10);
 
   return (
     <div>
       <div style={{ marginBottom: 20 }}><h1 style={{ fontSize: 24, fontWeight: 700 }}>Atendimento</h1><p style={{ color: '#6b7280', marginTop: 4 }}>Defina o tipo de atendimento, envie o link de pagamento e o quiz, e acompanhe as respostas</p></div>
       {aviso && <Aviso tipo="ok">{aviso}</Aviso>}{erro && <Aviso tipo="erro">{erro}</Aviso>}
-      <TabBar active={aba} onChange={setAba} tabs={[{ id: 'atendimentos', label: 'Atendimentos', count: emAtendimento.length }, { id: 'quiz', label: 'Links, cortesia e quiz', count: quizEnvios.filter(q => q.status === 'respondido').length }, { id: 'agenda', label: 'Agenda' }]} />
+      <TabBar active={aba} onChange={setAba} tabs={[{ id: 'atendimentos', label: 'Atendimentos', count: emAtendimento.length }, { id: 'quiz', label: 'Links, cortesia e quiz', count: quizEnvios.filter(q => q.status === 'respondido').length }]} />
 
       {aba === 'atendimentos' && (
         <div>
-          <div style={{ marginBottom: 14 }}>{!novo ? <BtnPrimary onClick={() => setNovo({ cliente_id: '', tipo: TIPO_PADRAO, descricao: '' })}>+ Novo atendimento</BtnPrimary> : (
+          <div style={{ marginBottom: 14 }}>{!novo ? <><BtnPrimary onClick={() => setNovo({ cliente_id: '', tipo: TIPO_PADRAO, descricao: '' })}>+ Novo atendimento de consultoria (quiz)</BtnPrimary> <BtnSecondary onClick={() => onNavegar?.('atendimentos', { novo: true })}>Outro tipo: Escola, Ateliê, venda pronta entrega...</BtnSecondary></> : (
             <Card style={{ background: '#fffdf7' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <SeletorCliente clientes={clientes} value={novo.cliente_id} onChange={v => setNovo(n => ({ ...n, cliente_id: v }))} onCadastrar={() => onNavegar?.('clientes')} />
@@ -166,14 +165,6 @@ export default function Atendimento({ clientes, os, agenda, quizEnvios, clienteF
         </div>
       )}
 
-      {aba === 'agenda' && (
-        <Card><h3 style={{ fontWeight: 700, marginBottom: 8 }}>Próximos agendamentos</h3>
-          {proximos.length === 0 && <div style={{ color: '#9ca3af', fontSize: 13 }}>Nada agendado.</div>}
-          {proximos.map(a => <div key={a.id} style={{ fontSize: 13, padding: '5px 0', borderBottom: '1px solid #f3f4f6' }}><strong>{fmtDateTime(a.data_hora)}</strong> · {a.titulo || cli(a.cliente_id)?.nome}{cli(a.cliente_id)?.nome && a.titulo ? ` · ${cli(a.cliente_id).nome}` : ''} <Badge label={a.status === 'confirmado' ? 'Confirmado' : a.status === 'aguardando_confirmacao' ? 'Aguardando confirmação' : (a.status || 'agendado')} color={a.status === 'confirmado' ? '#16a34a' : '#f59e0b'} /></div>)}
-          <div style={{ marginTop: 10 }}><BtnPrimary small onClick={() => onNavegar('agenda')}>Abrir Agenda e Tarefas</BtnPrimary></div>
-          <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 8 }}>Canais, tarefas e contadores ficam no Painel.</div>
-        </Card>
-      )}
     </div>
   );
 }

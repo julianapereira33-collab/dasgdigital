@@ -134,6 +134,22 @@ export default function OrdemServico({ os, clientes, colaboradores = [], osFocoI
     if (error) { setErro(msgErro(error)); return; }
     setTarefas(ts => [...ts, data].sort((a, b) => a.ordem - b.ordem)); setNovaTarefa(n => ({ ...n, [fase]: '' }));
   }
+  async function excluirOS() {
+    if (!osSel || !window.confirm(`Excluir a ${osSel.numero || 'OS'} de ${cli?.nome || 'cliente'}? As etapas de produção e os tempos dela também saem. Se já tiver financeiro, pedido, agenda ou arquivos ligados, a exclusão é bloqueada para não perder histórico.`)) return;
+    const [fin, ped] = await Promise.all([
+      supabase.from('financeiro_receber').select('id', { count: 'exact', head: true }).eq('ordem_servico_id', osSel.id),
+      supabase.from('pedidos_venda').select('id', { count: 'exact', head: true }).eq('ordem_servico_id', osSel.id),
+    ]);
+    if ((fin.count || 0) + (ped.count || 0) > 0) { window.alert('Esta OS já tem lançamentos no financeiro ou pedido de venda. Em vez de excluir, leve-a até a etapa final ou ajuste os valores.'); return; }
+    const [orcs, arqs] = await Promise.all([
+      supabase.from('orcamentos').select('id', { count: 'exact', head: true }).eq('ordem_servico_id', osSel.id),
+      supabase.from('os_arquivos').select('id', { count: 'exact', head: true }).eq('ordem_servico_id', osSel.id),
+    ]);
+    if ((orcs.count || 0) + (arqs.count || 0) > 0 && !window.confirm(`Junto com a OS saem também ${orcs.count || 0} orçamento(s) e ${arqs.count || 0} arquivo(s) dela. Confirmar a exclusão?`)) return;
+    const { error } = await supabase.from('ordens_servico').delete().eq('id', osSel.id);
+    if (error) { window.alert('Não deu para excluir: a OS tem registros ligados (agenda, orçamento, arquivos ou tarefas). Detalhe: ' + error.message); await onRecarregar(); return; }
+    setOsId(''); await onRecarregar();
+  }
   async function remover(id) { await supabase.from('os_producao').delete().eq('id', id); setTarefas(ts => ts.filter(t => t.id !== id)); await onRecarregar(); }
 
   // financeiro da OS: parcelas em contas a receber
@@ -293,6 +309,7 @@ export default function OrdemServico({ os, clientes, colaboradores = [], osFocoI
               <div style={{ height: 8, background: '#e5e7eb', borderRadius: 4, overflow: 'hidden' }}><div style={{ width: pct + '%', height: '100%', background: '#c4a45a' }} /></div>
             </div>
           </Card>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '-6px 0 8px' }}><BtnSecondary small onClick={excluirOS}>Excluir esta OS</BtnSecondary></div>
           <TabBar active={aba} onChange={setAba} tabs={[{ id: 'producao', label: 'Todas as etapas' }, { id: 'financeiro', label: 'Financeiro da OS' }, { id: 'resumo', label: 'Resumo do pedido' }, { id: 'arquivos', label: 'Arquivos da OS' }]} />
 
           {aba === 'producao' && (

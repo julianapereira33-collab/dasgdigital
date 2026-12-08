@@ -1,0 +1,2 @@
+-- drop function public.site_config_publica();
+-- drop table public.site_banners; drop table public.site_imagens; drop table public.site_ajustes;

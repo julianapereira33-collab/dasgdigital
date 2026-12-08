@@ -72,7 +72,7 @@ export function ConteudoEtapa({ osId, clienteId, fase, itens, urls, onMudou, onE
   async function remover(a) { if (!window.confirm('Excluir este arquivo?')) return; await excluirConteudo(a); onMudou && onMudou(); }
   return (
     <div style={{ border: '1px dashed #9ca3af', borderRadius: 8, padding: '8px 12px', marginBottom: 8 }}>
-      <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>📸 Fotos e gravações desta etapa <span style={{ fontWeight: 400, color: '#6b7280' }}>· vão para a Central de Marketing</span></div>
+      <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Fotos e gravações desta etapa <span style={{ fontWeight: 400, color: '#6b7280' }}>· vão para a Central de Marketing</span></div>
       {itens.length > 0 && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
           {itens.map(a => (
@@ -88,8 +88,8 @@ export function ConteudoEtapa({ osId, clienteId, fase, itens, urls, onMudou, onE
         <input value={legenda} onChange={e => setLegenda(e.target.value)} placeholder="Legenda (opcional)" style={{ padding: '4px 6px', border: '1px solid #e5e7eb', borderRadius: 4, fontSize: 12, flex: 1, minWidth: 140 }} />
         <input ref={camRef} type="file" accept="image/*,video/*" capture="environment" style={{ display: 'none' }} onChange={e => enviar(Array.from(e.target.files || []))} />
         <input ref={galRef} type="file" multiple accept="image/*,video/*,audio/*" style={{ display: 'none' }} onChange={e => enviar(Array.from(e.target.files || []))} />
-        <BtnPrimary small disabled={enviando} onClick={() => camRef.current && camRef.current.click()}>{enviando ? 'Enviando...' : '📷 Câmera'}</BtnPrimary>
-        <BtnSecondary small disabled={enviando} onClick={() => galRef.current && galRef.current.click()}>🖼 Galeria / arquivos</BtnSecondary>
+        <BtnPrimary small disabled={enviando} onClick={() => camRef.current && camRef.current.click()}>{enviando ? 'Enviando...' : 'Câmera'}</BtnPrimary>
+        <BtnSecondary small disabled={enviando} onClick={() => galRef.current && galRef.current.click()}>Galeria / arquivos</BtnSecondary>
       </div>
     </div>
   );

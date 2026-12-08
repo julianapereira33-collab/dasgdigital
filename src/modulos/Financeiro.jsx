@@ -16,7 +16,7 @@ const msgErro = (e) => erroDeSchema(e) ? 'Falta aplicar a migração 20261205050
 
 export const CATEGORIAS_PAGAR = { tecido: 'Tecidos', aviamento: 'Aviamentos', costureira: 'Costureira / mão de obra', aluguel: 'Aluguel e contas', marketing: 'Marketing e anúncios', sistemas: 'Sistemas e assinaturas', impostos: 'Impostos e taxas', retirada: 'Retirada / pró-labore', outros: 'Outros' };
 export const CATEGORIAS_RECEBER = { atelie: 'Ateliê (OS)', venda: 'Venda de peça', consultoria: 'Consultoria', escola: 'Escola / cursos', digital: 'Produto digital', outros: 'Outros' };
-const FORMAS = { pix: 'Pix', cartao: 'Cartão', boleto: 'Boleto', dinheiro: 'Dinheiro', transferencia: 'Transferência' };
+const FORMAS = { pix: 'Pix', cartao: 'Cartão', cartao_rede: 'Cartão na maquininha (Rede)', link_asaas: 'Link de pagamento (Asaas)', cakto: 'Cakto (online)', boleto: 'Boleto', dinheiro: 'Dinheiro', transferencia: 'Transferência' };
 const opts = (o) => Object.entries(o).map(([value, label]) => ({ value, label }));
 // Cakto: status que contam como dinheiro que entrou / saiu
 const CAKTO_PAGO = ['paid', 'approved', 'purchase_approved', 'completed'];
@@ -122,7 +122,7 @@ function FinanceiroAberto({ clientes, os, onTravar }) {
     carregar();
   }
   async function salvarReceber(f) {
-    const linha = { descricao: f.descricao || null, valor: n(f.valor), data_vencimento: f.data_vencimento || null, cliente_id: f.cliente_id || null, ordem_servico_id: f.ordem_servico_id || null, forma: f.forma || null, categoria: f.categoria || null, parcela: f.parcela || null };
+    const linha = { descricao: f.descricao || null, valor: n(f.valor), data_vencimento: f.data_vencimento || null, cliente_id: f.cliente_id || null, ordem_servico_id: f.ordem_servico_id || null, forma: f.forma || null, categoria: f.categoria || null, parcela: f.parcela || null, departamento: f.departamento || null };
     const { error } = f.id ? await supabase.from('financeiro_receber').update(linha).eq('id', f.id) : await supabase.from('financeiro_receber').insert({ ...linha, status: 'pendente' });
     if (error) return msgErro(error);
     setEditRec(null); setAviso('Lançamento salvo.'); carregar(); return null;
@@ -137,7 +137,7 @@ function FinanceiroAberto({ clientes, os, onTravar }) {
 
   // ── Ações: pagar ──
   async function salvarPagar(f) {
-    const linha = { descricao: f.descricao || null, valor: n(f.valor), data_vencimento: f.data_vencimento || null, fornecedor_id: f.fornecedor_id || null, categoria: f.categoria || null, forma: f.forma || null, recorrente: !!f.recorrente, ordem_servico_id: f.ordem_servico_id || null, observacoes: f.observacoes || null, updated_at: new Date().toISOString() };
+    const linha = { descricao: f.descricao || null, valor: n(f.valor), data_vencimento: f.data_vencimento || null, fornecedor_id: f.fornecedor_id || null, categoria: f.categoria || null, forma: f.forma || null, recorrente: !!f.recorrente, tipo_despesa: f.tipo_despesa || (f.recorrente ? 'fixa' : 'variavel'), departamento: f.departamento || null, ordem_servico_id: f.ordem_servico_id || null, observacoes: f.observacoes || null, updated_at: new Date().toISOString() };
     const { error } = f.id ? await supabase.from('financeiro_pagar').update(linha).eq('id', f.id) : await supabase.from('financeiro_pagar').insert({ ...linha, status: 'pendente' });
     if (error) return msgErro(error);
     setEditPag(null); setAviso('Conta salva.'); carregar(); return null;
@@ -153,7 +153,7 @@ function FinanceiroAberto({ clientes, os, onTravar }) {
       const d = new Date(p.data_vencimento + 'T12:00:00'); d.setMonth(d.getMonth() + 1);
       const prox = d.toLocaleDateString('sv-SE');
       const jaTem = pagar.some(x => x.descricao === p.descricao && x.data_vencimento === prox);
-      if (!jaTem) await supabase.from('financeiro_pagar').insert({ descricao: p.descricao, valor: p.valor, data_vencimento: prox, fornecedor_id: p.fornecedor_id, categoria: p.categoria, forma: p.forma, recorrente: true, observacoes: p.observacoes, status: 'pendente' });
+      if (!jaTem) await supabase.from('financeiro_pagar').insert({ descricao: p.descricao, valor: p.valor, data_vencimento: prox, fornecedor_id: p.fornecedor_id, categoria: p.categoria, forma: p.forma, recorrente: true, tipo_despesa: p.tipo_despesa || 'fixa', departamento: p.departamento, observacoes: p.observacoes, status: 'pendente' });
     }
     setAviso(p.recorrente ? 'Pagamento registrado e a conta do próximo mês já foi criada.' : 'Pagamento registrado.'); carregar();
   }
@@ -189,7 +189,7 @@ function FinanceiroAberto({ clientes, os, onTravar }) {
         <h1 style={{ fontSize: 24, fontWeight: 700 }}>Financeiro</h1>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <input type="month" value={mes} onChange={e => setMes(e.target.value || hojeISO().slice(0, 7))} style={{ padding: '6px 10px', border: '1px solid #d1d5db', borderRadius: 6 }} />
-          <BtnSecondary small onClick={onTravar}>🔒 Travar</BtnSecondary>
+          <BtnSecondary small onClick={onTravar}>Travar</BtnSecondary>
         </div>
       </div>
       {erro && <Aviso tipo="erro">{erro} <button onClick={() => setErro('')} style={{ marginLeft: 8, border: 'none', background: 'none', cursor: 'pointer' }}>×</button></Aviso>}
@@ -208,8 +208,10 @@ function FinanceiroAberto({ clientes, os, onTravar }) {
         { id: 'receber', label: 'A receber', count: ind.recVencidas.length },
         { id: 'pagar', label: 'A pagar', count: ind.pagVencidas.length },
         { id: 'cakto', label: 'Vendas online (Cakto e Escola)' },
+        { id: 'analise', label: 'Análise do mês' },
         { id: 'fornecedores', label: 'Fornecedores' },
       ]} />
+      {aba === 'analise' && <AnaliseMes mes={mes} receber={receber} pagar={pagar} cakto={cakto} />}
 
       {aba === 'resumo' && (
         <Card>
@@ -369,6 +371,7 @@ function FormReceber({ inicial, clientes, os, onSalvar, onExcluir }) {
       <Campo label="Vencimento" type="date" value={f.data_vencimento} onChange={v => set('data_vencimento', v)} />
       <Campo label="Forma" value={f.forma} onChange={v => set('forma', v)} options={opts(FORMAS)} />
       <Campo label="Categoria" value={f.categoria} onChange={v => set('categoria', v)} options={opts(CATEGORIAS_RECEBER)} />
+      <Campo label="Departamento (área que vendeu)" value={f.departamento} onChange={v => set('departamento', v)} options={opts(DEPS_FIN)} />
       <Campo label="Parcela" value={f.parcela} onChange={v => set('parcela', v)} placeholder="Ex.: 1/3, Entrada, Saldo" />
       <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
         <BtnPrimary onClick={async () => { if (!n(f.valor)) { setErro('Informe o valor.'); return; } const e = await onSalvar(f); if (e) setErro(e); }}>Salvar</BtnPrimary>
@@ -392,6 +395,10 @@ function FormPagar({ inicial, fornecedores, os, clientes, onSalvar, onExcluir })
       <Campo label="Fornecedor" value={f.fornecedor_id} onChange={v => set('fornecedor_id', v)} options={fornecedores.filter(x => x.ativo !== false || x.id === f.fornecedor_id).map(x => ({ value: x.id, label: x.nome }))} ajuda="Cadastre novos na aba Fornecedores." />
       <Campo label="Forma de pagamento" value={f.forma} onChange={v => set('forma', v)} options={opts(FORMAS)} />
       <Campo label="Ligada a uma OS (custo do atendimento)" value={f.ordem_servico_id} onChange={v => set('ordem_servico_id', v)} options={os.map(o => ({ value: o.id, label: `${o.numero || 'OS'} — ${clientes.find(c => c.id === o.cliente_id)?.nome || ''}` }))} />
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <Campo label="Despesa" value={f.tipo_despesa || (f.recorrente ? 'fixa' : 'variavel')} onChange={v => set('tipo_despesa', v)} options={[{ value: 'fixa', label: 'Fixa (todo mês)' }, { value: 'variavel', label: 'Variável' }]} />
+        <Campo label="Departamento" value={f.departamento} onChange={v => set('departamento', v)} options={opts(DEPS_FIN)} />
+      </div>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, marginBottom: 14 }}><input type="checkbox" checked={!!f.recorrente} onChange={e => set('recorrente', e.target.checked)} /> Conta mensal (ao pagar, cria a do mês seguinte)</label>
       <Campo label="Observações" type="textarea" value={f.observacoes} onChange={v => set('observacoes', v)} />
       <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
@@ -420,6 +427,68 @@ export function FormFornecedor({ inicial, onSalvar }) {
       <Campo label="Observações" type="textarea" value={f.observacoes} onChange={v => set('observacoes', v)} />
       <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, marginBottom: 14 }}><input type="checkbox" checked={f.ativo !== false} onChange={e => set('ativo', e.target.checked)} /> Ativo</label>
       <BtnPrimary onClick={async () => { const e = await onSalvar(f); if (e) setErro(e); }}>Salvar</BtnPrimary>
+    </div>
+  );
+}
+
+const DEPS_FIN = { atelie: 'Ateliê', consultoria: 'Consultoria', aluguel: 'Aluguel', textil: 'Têxtil', couture: 'Couture', pret_a_porter: 'Prêt-à-porter', escola: 'Escola', digital: 'Digital', adm: 'Administração' };
+
+// Análise simples do mês: de onde veio o dinheiro, para onde foi, fixas x variáveis, margem das peças e tempo dos atendimentos.
+function AnaliseMes({ mes, receber, pagar, cakto }) {
+  const [orcs, setOrcs] = useState([]);
+  const [etapas, setEtapas] = useState([]);
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      const [o, e] = await Promise.all([
+        supabase.from('orcamentos').select('numero,descricao,preco_final,custo_total,custo_materiais,custo_mao_de_obra,lucro_estimado,aprovado_em').not('aprovado_em', 'is', null),
+        supabase.from('atendimento_etapas').select('nome,minutos,status,concluido_em').eq('status', 'feito'),
+      ]);
+      if (vivo) { setOrcs(o.data || []); setEtapas(e.data || []); }
+    })();
+    return () => { vivo = false; };
+  }, []);
+  const mesDeX = (d) => (d || '').slice(0, 7);
+  const recebidos = receber.filter(r => r.status === 'pago' && mesDeX(r.pago_em || r.data_vencimento) === mes);
+  const caktoMes = cakto.filter(c => /aprov|pago|paid|purchase/i.test(c.status || c.evento || '') && mesDeX(c.created_at) === mes);
+  const pagos = pagar.filter(p => p.status === 'pago' && mesDeX(p.pago_em || p.data_vencimento) === mes);
+  const vr = (r) => n(r.valor_pago ?? r.valor);
+  const somaPor = (lista, chave, val, rot) => {
+    const m = {};
+    lista.forEach(x => { const k = chave(x) || 'sem'; m[k] = (m[k] || 0) + val(x); });
+    return Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, v]) => [rot?.[k] || (k === 'sem' ? 'Não informado' : k), v]);
+  };
+  const receita = recebidos.reduce((t, r) => t + vr(r), 0) + caktoMes.reduce((t, c) => t + n(c.valor), 0);
+  const despesas = pagos.reduce((t, p) => t + vr(p), 0);
+  const fixas = pagos.filter(p => (p.tipo_despesa || (p.recorrente ? 'fixa' : 'variavel')) === 'fixa').reduce((t, p) => t + vr(p), 0);
+  const orcMes = orcs.filter(o => mesDeX(o.aprovado_em) === mes);
+  const tempo = {};
+  etapas.filter(e => mesDeX(e.concluido_em) === mes && e.minutos != null).forEach(e => { tempo[e.nome] = tempo[e.nome] || [0, 0]; tempo[e.nome][0] += e.minutos; tempo[e.nome][1]++; });
+  const Tabela = ({ titulo, linhas }) => (
+    <Card style={{ padding: 16 }}>
+      <h3 style={{ fontWeight: 700, marginBottom: 8 }}>{titulo}</h3>
+      {linhas.length === 0 ? <div style={{ color: '#9ca3af', fontSize: 13 }}>Sem lançamentos no mês.</div> : linhas.map(([k, v]) => (
+        <div key={k} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, padding: '5px 0', borderBottom: '1px solid #f3f4f6' }}><span>{k}</span><b>{typeof v === 'number' ? brl(v) : v}</b></div>))}
+    </Card>
+  );
+  return (
+    <div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 16 }}>
+        <Indicador cor="#22c55e" valor={brl(receita)} rotulo="Receita recebida (com Cakto)" />
+        <Indicador cor="#ef4444" valor={brl(despesas)} rotulo="Despesas pagas" />
+        <Indicador cor="#6366f1" valor={brl(fixas)} rotulo="Despesas fixas" />
+        <Indicador cor="#f59e0b" valor={brl(despesas - fixas)} rotulo="Despesas variáveis" />
+        <Indicador cor={receita - despesas >= 0 ? '#3b82f6' : '#ef4444'} valor={brl(receita - despesas)} rotulo={`Resultado${receita ? ' · margem ' + Math.round(((receita - despesas) / receita) * 100) + '%' : ''}`} />
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
+        <Tabela titulo="Receita por forma de pagamento" linhas={[...somaPor(recebidos, r => r.forma, vr, FORMAS), ...(caktoMes.length ? [['Cakto (online)', caktoMes.reduce((t, c) => t + n(c.valor), 0)]] : [])]} />
+        <Tabela titulo="Receita por categoria" linhas={somaPor(recebidos, r => r.categoria, vr, CATEGORIAS_RECEBER)} />
+        <Tabela titulo="Receita por departamento" linhas={somaPor(recebidos, r => r.departamento, vr, DEPS_FIN)} />
+        <Tabela titulo="Despesas por categoria" linhas={somaPor(pagos, p => p.categoria, vr, CATEGORIAS_PAGAR)} />
+        <Tabela titulo="Despesas por departamento" linhas={somaPor(pagos, p => p.departamento, vr, DEPS_FIN)} />
+        <Tabela titulo="Peças aprovadas no mês: preço, custo e lucro" linhas={orcMes.map(o => [`${o.numero || 'Orç.'} ${o.descricao ? '· ' + o.descricao.slice(0, 30) : ''}`, `${brl(o.preco_final)} · custo ${brl(o.custo_total)} · lucro ${brl(o.lucro_estimado)}`])} />
+        <Tabela titulo="Tempo médio por etapa (atendimentos)" linhas={Object.entries(tempo).map(([k, [m, q]]) => [k, `${Math.round(m / q)} min (${q}x)`])} />
+      </div>
     </div>
   );
 }

@@ -33,7 +33,7 @@ const VISOES = [['postit', 'Post-it'], ['lista', 'Lista'], ['prioridade', 'Prior
 const lerVisao = () => { try { const v = localStorage.getItem('mural_visao'); return VISOES.some(([k]) => k === v) ? v : 'postit'; } catch { return 'postit'; } };
 const sel = { padding: '7px 10px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 13, fontFamily: 'inherit', background: '#fff' };
 
-export default function Mural({ tarefas = [], colaboradores = [], clientes = [], onRecarregar, onNavegar }) {
+export default function Mural({ tarefas = [], colaboradores = [], clientes = [], onRecarregar, onNavegar, email = '' }) {
   const [visao, setVisao] = useState(lerVisao);
   const [periodo, setPeriodo] = useState('abertas');
   const [setor, setSetor] = useState('');
@@ -45,7 +45,8 @@ export default function Mural({ tarefas = [], colaboradores = [], clientes = [],
   const [liberada, setLiberada] = useState(finLiberada());
   const [pedirSenha, setPedirSenha] = useState(false);
   const setores = Object.entries(AGENDAS).filter(([, a]) => !a.privada || liberada);
-  const permitidas = tarefas.filter(t => liberada || !AGENDAS[setorDe(t)]?.privada);
+  // notas são pessoais: cada login vê as suas (antigas sem autor continuam para todos)
+  const permitidas = tarefas.filter(t => (liberada || !AGENDAS[setorDe(t)]?.privada) && (t.tipo !== 'nota' || !t.autor || !email || t.autor === email));
   const nomes = [...new Set([...colaboradores.filter(c => c.ativo !== false).map(c => c.nome), ...permitidas.map(t => t.responsavel).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
   const lista = permitidas
     .filter(t => periodo === 'feitas' ? t.status === 'concluida' : (t.status !== 'concluida' || feitaHoje(t)) && (periodo !== 'hoje' || feitaHoje(t) || (t.prazo && t.prazo <= emDias(0))))
@@ -70,7 +71,7 @@ export default function Mural({ tarefas = [], colaboradores = [], clientes = [],
     if (form.data_fazer && form.prazo && form.prazo < form.data_fazer) { setErro('O prazo não pode ser antes da data de começar.'); return; }
     const linha = { data_fazer: form.data_fazer || null, titulo: form.titulo.trim(), descricao: form.descricao.trim() || null, prazo: form.prazo || null, departamento: form.departamento || 'adm', responsavel: form.responsavel || null, prioridade: form.prioridade };
     if (form.hora || form.horaAntes) linha.hora = form.hora || null;
-    const ok = await executar(form.id ? supabase.from('tarefas').update(linha).eq('id', form.id) : supabase.from('tarefas').insert({ ...linha, status: 'pendente', origem: 'nota' }));
+    const ok = await executar(form.id ? supabase.from('tarefas').update(linha).eq('id', form.id) : supabase.from('tarefas').insert({ ...linha, status: 'pendente', origem: 'mural', tipo: 'tarefa', autor: email || null }));
     if (ok) setForm(null);
   }
   const status = (t, st) => executar(supabase.from('tarefas').update({ status: st, concluida_em: st === 'concluida' ? new Date().toISOString() : null }).eq('id', t.id));
@@ -96,7 +97,7 @@ export default function Mural({ tarefas = [], colaboradores = [], clientes = [],
     const c = CORES[situacao(t)];
     return (
       <div key={t.id} data-nota={t.titulo} data-situacao={situacao(t)} onClick={() => abrir(t)} style={{ background: c.fundo, borderTop: `5px solid ${c.borda}`, padding: 12, display: 'flex', flexDirection: 'column', gap: 6, minHeight: 150, cursor: 'pointer', boxShadow: '0 2px 6px rgba(0,0,0,.10)' }}>
-        <div style={{ fontSize: 12, fontWeight: 700, color: c.texto }}>{atrasada(t) ? '⚠ Atrasada · ' : ''}{quando(t)}{prioDe(t) === 'alta' ? ' · ★ Alta' : ''}</div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: c.texto }}>{atrasada(t) ? 'Atrasada · ' : ''}{quando(t)}{prioDe(t) === 'alta' ? ' · Alta' : ''}</div>
         {titulo(t)}
         {t.descricao && <div style={{ fontSize: 13, color: '#374151', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{t.descricao}</div>}
         <div style={{ flex: 1 }} />
@@ -114,7 +115,7 @@ export default function Mural({ tarefas = [], colaboradores = [], clientes = [],
           {titulo(t)}
           <div style={{ fontSize: 12, color: '#6b7280' }}>{[quem(t), origem(t), t.descricao?.split('\n')[0]].filter(Boolean).join(' — ')}</div>
         </div>
-        <div style={{ fontSize: 12, fontWeight: 700, color: c.texto }}>{atrasada(t) ? '⚠ Atrasada · ' : ''}{quando(t)}</div>
+        <div style={{ fontSize: 12, fontWeight: 700, color: c.texto }}>{atrasada(t) ? 'Atrasada · ' : ''}{quando(t)}</div>
         {botoes(t)}
       </Card>
     );
@@ -164,8 +165,8 @@ export default function Mural({ tarefas = [], colaboradores = [], clientes = [],
         <span style={{ flex: 1 }} />
         {onNavegar && <BtnSecondary small onClick={() => onNavegar('cadastros')}>Gerenciar setores</BtnSecondary>}
         {liberada
-          ? <BtnSecondary small onClick={() => { travarFinanceira(); setLiberada(false); setSetor(''); }}>🔒 Travar Financeira</BtnSecondary>
-          : <BtnSecondary small onClick={() => setPedirSenha(v => !v)}>🔒 Abrir Financeira</BtnSecondary>}
+          ? <BtnSecondary small onClick={() => { travarFinanceira(); setLiberada(false); setSetor(''); }}>Travar Financeira</BtnSecondary>
+          : <BtnSecondary small onClick={() => setPedirSenha(v => !v)}>Abrir Financeira</BtnSecondary>}
       </div>
 
       {pedirSenha && !liberada && <PortaoFinanceira onLiberar={async () => { setLiberada(true); setPedirSenha(false); await onRecarregar(); }} />}
