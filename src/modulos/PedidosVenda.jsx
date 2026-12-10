@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
-import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, SeletorCliente, Aviso, fmtDate, erroDeSchema } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, ClienteRapido, Aviso, fmtDate, erroDeSchema } from './ui.jsx';
 
 // Pedidos de venda da loja: sutiã, cinta, locação de roupa/sapato/acessório, flores. Sempre ligados à ficha da cliente.
 export const TIPOS_ITEM = { peca_pronta: 'Peça pronta', sutia: 'Sutiã', cinta: 'Cinta', locacao_roupa: 'Locação de roupa', sapato: 'Sapato', acessorio: 'Acessório', flores: 'Flores', outro: 'Outro' };
@@ -78,7 +78,7 @@ export default function PedidosVenda({ clientes, os, clienteId, clienteNovoId = 
         <Card style={{ marginBottom: 16, background: '#fffdf7' }}>
           <h3 style={{ fontWeight: 700, marginBottom: 10 }}>Novo pedido de venda</h3>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 12 }}>
-            {!clienteId && <SeletorCliente clientes={clientes} value={novo.cliente_id} onChange={v => setNovo(n => ({ ...n, cliente_id: v, ordem_servico_id: '' }))} />}
+            {!clienteId && <div style={{ gridColumn: '1 / -1' }}><ClienteRapido clientes={clientes} value={novo.cliente_id} onChange={v => setNovo(n => ({ ...n, cliente_id: v, ordem_servico_id: '' }))} onRecarregar={onRecarregar} origem="venda" /></div>}
             <select value={novo.ordem_servico_id} onChange={e => setNovo(n => ({ ...n, ordem_servico_id: e.target.value }))} style={inp}><option value="">Sem OS vinculada</option>{osDaCliente(novo.cliente_id).map(o => <option key={o.id} value={o.id}>{o.numero}</option>)}</select>
             <input placeholder="Forma de pagamento" value={novo.forma_pagamento} onChange={e => setNovo(n => ({ ...n, forma_pagamento: e.target.value }))} style={inp} />
             <label style={{ fontSize: 11, color: '#6b7280' }}>Entrega / retirada em<input type="date" value={novo.entrega_em} onChange={e => setNovo(n => ({ ...n, entrega_em: e.target.value }))} style={inp} /></label>
