@@ -9,6 +9,8 @@ import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, Campo, Aviso, Drawer,
 
 const PRIOR = { alta: { rotulo: 'Prioridade alta', cor: '#b91c1c' }, normal: { rotulo: 'Normal', cor: '#6b7280' }, baixa: { rotulo: 'Baixa', cor: '#9ca3af' } };
 const STATUS_AT = { aberto: 'Em andamento', concluido: 'Concluído', declinado: 'Declinado', cancelado: 'Cancelado' };
+// Cliente em dúvida (marcada pela Júlia ou pela Ju): ícone vermelho para conduzir a conversão. Não gera link de pagamento.
+const Duvida = ({ titulo }) => <span title={titulo || 'Cliente em dúvida: conduzir a conversão'} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 18, height: 18, borderRadius: '50%', background: '#dc2626', color: '#fff', fontSize: 12, fontWeight: 800, marginRight: 6, flex: '0 0 auto' }}>?</span>;
 const soDig = (s) => String(s || '').replace(/\D/g, '');
 const emDias = (base, n) => { const d = new Date((base || hojeISO()) + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
 
@@ -20,6 +22,7 @@ export default function Atendimentos({ clientes = [], os = [], onRecarregar, onN
   const [aba, setAba] = useState('lista');
   const [dep, setDep] = useState('');
   const [filtro, setFiltro] = useState('aberto');
+  const [soDuvida, setSoDuvida] = useState(false);
   const [busca, setBusca] = useState('');
   const [abertoId, setAbertoId] = useState(null);
   const [novo, setNovo] = useState(false);
@@ -44,10 +47,11 @@ export default function Atendimentos({ clientes = [], os = [], onRecarregar, onN
 
   const filtrados = useMemo(() => {
     const q = busca.trim().toLowerCase();
-    return lista.filter(a => (!dep || a.departamento === dep) && (filtro === 'todos' || a.status === filtro)
+    return lista.filter(a => (!dep || a.departamento === dep) && (filtro === 'todos' || a.status === filtro) && (!soDuvida || a.em_duvida)
       && (!q || `${a.numero} ${a.titulo || ''} ${a.item_nome || ''} ${nomeCli(a.cliente_id)}`.toLowerCase().includes(q)));
-  }, [lista, dep, filtro, busca, clientes]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lista, dep, filtro, busca, clientes, soDuvida]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const nDuvida = lista.filter(a => a.status === 'aberto' && a.em_duvida).length;
   const contagemDep = (d) => lista.filter(a => a.status === 'aberto' && (!d || a.departamento === d)).length;
   const aberto = lista.find(a => a.id === abertoId) || null;
 
@@ -74,6 +78,7 @@ export default function Atendimentos({ clientes = [], os = [], onRecarregar, onN
           <select value={filtro} onChange={e => setFiltro(e.target.value)} style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid #d1d5db' }}>
             <option value="aberto">Em andamento</option><option value="concluido">Concluídos</option><option value="declinado">Declinados</option><option value="cancelado">Cancelados</option><option value="todos">Todos</option>
           </select>
+          <button type="button" onClick={() => setSoDuvida(v => !v)} style={{ display: 'inline-flex', alignItems: 'center', border: '1px solid ' + (soDuvida ? '#dc2626' : '#d1d5db'), background: soDuvida ? '#fef2f2' : '#fff', color: '#b91c1c', borderRadius: 6, padding: '6px 10px', fontSize: 13, cursor: 'pointer' }}><Duvida />Em dúvida{nDuvida > 0 && ` (${nDuvida})`}</button>
           <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por cliente, número ou item" style={{ flex: '1 1 240px', padding: '8px 10px', borderRadius: 6, border: '1px solid #d1d5db' }} />
         </div>
         <Card style={{ padding: 0 }}>
@@ -83,7 +88,7 @@ export default function Atendimentos({ clientes = [], os = [], onRecarregar, onN
             const atrasada = ets.some(e => ['pendente', 'andamento'].includes(e.status) && e.prazo && e.prazo < hoje);
             return (
               <button key={a.id} type="button" onClick={() => setAbertoId(a.id)} style={{ display: 'grid', gridTemplateColumns: 'minmax(180px,1.3fr) minmax(160px,1.2fr) minmax(120px,.8fr) auto', gap: 12, alignItems: 'center', width: '100%', textAlign: 'left', background: 'none', border: 'none', borderBottom: '1px solid #f3f4f6', padding: '12px 16px', cursor: 'pointer' }}>
-                <div><b>{nomeCli(a.cliente_id) || a.titulo || 'Sem cliente'}</b><div style={{ fontSize: 12, color: '#6b7280' }}>{a.numero} · {DEPS_ESTEIRA[a.departamento] || a.departamento}{a.item_nome ? ' · ' + a.item_nome : ''}</div></div>
+                <div><div style={{ display: 'flex', alignItems: 'center' }}>{a.em_duvida && <Duvida titulo={'Cliente em dúvida' + (a.duvida_motivo ? ': ' + a.duvida_motivo : '')} />}<b>{nomeCli(a.cliente_id) || a.titulo || 'Sem cliente'}</b></div><div style={{ fontSize: 12, color: '#6b7280' }}>{a.numero}{a.origem === 'julia' ? ' · Júlia' : ''} · {DEPS_ESTEIRA[a.departamento] || a.departamento}{a.item_nome ? ' · ' + a.item_nome : ''}</div></div>
                 <div style={{ fontSize: 13 }}>{a.status === 'aberto' ? (atual ? <>Agora: <b>{atual.nome}</b></> : 'Todas as etapas fechadas') : STATUS_AT[a.status]}{atrasada && <div style={{ color: '#b91c1c', fontSize: 12 }}>Etapa atrasada</div>}</div>
                 <div>
                   <div style={{ height: 6, background: '#f3f4f6', borderRadius: 4 }}><div style={{ height: 6, width: `${ets.length ? (feitas / ets.length) * 100 : 0}%`, background: '#c4a45a', borderRadius: 4 }} /></div>
@@ -222,6 +227,11 @@ function DetalheAtendimento({ at, etapas, cliente, clientes, os, modelos, onMudo
     if (status === 'declinado') { motivo = window.prompt('Por que a cliente declinou?'); if (motivo == null) return; }
     await exec(supabase.from('atendimentos').update({ status, motivo_declinio: motivo, concluido_em: status === 'aberto' ? null : new Date().toISOString() }).eq('id', at.id), 'Situação atualizada.');
   };
+  const marcarDuvida = async (valor) => {
+    let motivo = at.duvida_motivo || null;
+    if (valor) { motivo = window.prompt('Qual é a dúvida da cliente? (ajuda a conduzir a conversão)', motivo || ''); if (motivo == null) return; }
+    await exec(supabase.from('atendimentos').update({ em_duvida: valor, duvida_motivo: motivo || null, updated_at: new Date().toISOString() }).eq('id', at.id), valor ? 'Marcado como cliente em dúvida.' : 'Dúvida resolvida.');
+  };
   const excluirAt = async () => {
     if (!window.confirm(`Excluir o atendimento ${at.numero} e todas as etapas? A OS, o orçamento e a cliente não são apagados.`)) return;
     if (await exec(supabase.from('atendimentos').delete().eq('id', at.id))) onFechar();
@@ -272,6 +282,8 @@ function DetalheAtendimento({ at, etapas, cliente, clientes, os, modelos, onMudo
       <div style={{ fontSize: 13, color: '#6b7280', marginBottom: 12 }}>
         {DEPS_ESTEIRA[at.departamento] || at.departamento}{at.item_nome ? ' · ' + at.item_nome : ''}{modelo ? ' · esteira ' + modelo.nome : ''} · aberto em {fmtDate(at.created_at)} · {STATUS_AT[at.status]}
         {at.motivo_declinio && <div style={{ color: '#b91c1c' }}>Motivo: {at.motivo_declinio}</div>}
+        {at.em_duvida && <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 8, padding: '8px 10px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, color: '#991b1b' }}>
+          <Duvida /><span><b>Cliente em dúvida.</b>{at.duvida_motivo ? ' ' + at.duvida_motivo + '.' : ''} Sem link de pagamento: conduza a conversão.</span></div>}
         {osLig && <div><button type="button" onClick={() => onAbrirOS?.(osLig.id)} style={{ ...btn, marginTop: 6 }}>Abrir {osLig.numero}</button></div>}
         {totalMin > 0 && <div>Tempo registrado: <b>{fmtMin(totalMin)}</b></div>}
       </div>
@@ -288,6 +300,7 @@ function DetalheAtendimento({ at, etapas, cliente, clientes, os, modelos, onMudo
           {at.status === 'aberto' ? <>
             <BtnSecondary small onClick={() => mudarStatus('concluido')}>Concluir</BtnSecondary>
             <BtnSecondary small onClick={() => mudarStatus('declinado')}>Cliente declinou</BtnSecondary>
+            <BtnSecondary small onClick={() => marcarDuvida(!at.em_duvida)}>{at.em_duvida ? 'Dúvida resolvida' : 'Marcar cliente em dúvida'}</BtnSecondary>
           </> : <BtnSecondary small onClick={() => mudarStatus('aberto')}>Reabrir</BtnSecondary>}
           <BtnDanger small onClick={excluirAt}>Excluir</BtnDanger>
         </div>
