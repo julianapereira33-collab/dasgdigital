@@ -86,7 +86,7 @@ export default function LinksServicos({ clientes, clienteInicial = '', onRecarre
       <h3 style={{ fontWeight: 700, marginBottom: 4 }}>Serviços: quiz, Cakto e cortesia</h3>
       <p style={{ fontSize: 13, color: '#6b7280', marginBottom: 10 }}>Escolha a cliente para as respostas caírem na ficha dela. Sem cliente, o quiz pede nome e WhatsApp.</p>
       {aviso && <Aviso tipo="ok">{aviso}</Aviso>}{erro && <Aviso tipo="erro">{erro}</Aviso>}
-      <SeletorCliente clientes={clientes} value={cid} onChange={setCid} onCadastrar={() => onNavegar?.('clientes')} />
+      <SeletorCliente clientes={clientes} value={cid} onChange={setCid} onRecarregar={onRecarregar} />
       {servicos.map(s => (
         <div key={s.slug} style={{ padding: '10px 0', borderTop: '1px solid #f3f4f6' }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
