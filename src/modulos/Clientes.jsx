@@ -11,6 +11,7 @@ import { criarCliente, criarOS, enviarQuizPorWhatsApp, ROTULO_ETAPA, SLUGS_ETAPA
 import { linkDoQuiz } from './quizConsultoria.js';
 import { DossiesDaCliente, ColorimetriaDaCliente } from './FichaDossie.jsx';
 import ChecklistAtendimento from './ChecklistAtendimento.jsx';
+import ImportarBling from './ImportarBling.jsx';
 
 const OPCOES_ORIGEM = [['instagram', 'Instagram'], ['indicacao', 'Indicação'], ['loja_fisica', 'Loja física'], ['google', 'Google'], ['whatsapp', 'WhatsApp'], ['outro', 'Outro']].map(([value, label]) => ({ value, label }));
 const OPCOES_BIOTIPO = [['ampulheta', 'Ampulheta'], ['triangulo', 'Triângulo'], ['triangulo_invertido', 'Triângulo invertido'], ['retangulo', 'Retângulo'], ['oval', 'Oval']].map(([value, label]) => ({ value, label }));
@@ -94,6 +95,7 @@ function msgErro(error) {
 
 export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], produtos = [], onRecarregar, onSalvar, onIrFluxo, onNavegar, onAbrirOS, onAbrirCom }) {
   const [vendaTick, setVendaTick] = useState(0);
+  const [importarAberto, setImportarAberto] = useState(false);
   const [quizAberto, setQuizAberto] = useState(null);
   const [checklistAberto, setChecklistAberto] = useState(null);
   const [busca, setBusca] = useState('');
@@ -212,8 +214,12 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
           <h1 style={{ fontSize: 24, fontWeight: 700 }}>Clientes</h1>
           <p style={{ color: '#6b7280', marginTop: 4 }}>{clientes.length} clientes cadastradas</p>
         </div>
-        <BtnPrimary onClick={() => { setNovo(FORM_VAZIO); setNovaOS(OS_VAZIA); setErro(''); setNovoAberto(true); }}>Nova cliente</BtnPrimary>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <BtnSecondary onClick={() => setImportarAberto(true)}>Importar do Bling</BtnSecondary>
+          <BtnPrimary onClick={() => { setNovo(FORM_VAZIO); setNovaOS(OS_VAZIA); setErro(''); setNovoAberto(true); }}>Nova cliente</BtnPrimary>
+        </div>
       </div>
+      <ImportarBling open={importarAberto} onClose={() => setImportarAberto(false)} onConcluido={onRecarregar} />
 
       {!sel && aviso && <Aviso tipo="ok">{aviso}</Aviso>}
       <div style={{ marginBottom: 16, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
