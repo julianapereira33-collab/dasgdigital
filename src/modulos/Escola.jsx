@@ -25,13 +25,17 @@ const ST_TURMA = {
 };
 const ST_AULA = { prevista: 'Prevista', a_confirmar: 'A confirmar', realizada: 'Realizada', cancelada: 'Cancelada', reposicao: 'Reposição' };
 const MODALIDADE = { taxa_matricula: 'Taxa de matrícula', particular: 'Aula particular', mensal: 'Mensal', trimestral: 'Trimestre', trimestral_desconto: 'Trimestre −20%', cartao_3x: 'Trimestre 3x', avulso: 'Oficina avulsa' };
+const DESTINO = { grupo_turma: 'Grupo da turma (WhatsApp)', alunas_turma: 'Cada aluna da turma', lista_espera_curso: 'Fila / lista de espera do curso' };
 const brl = (v) => v == null ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const hora = (t) => (t || '').slice(0, 5);
 const opts = (o) => Object.entries(o).map(([value, v]) => ({ value, label: typeof v === 'string' ? v : v.label }));
 
 export default function Escola({ clientes = [], onRecarregar }) {
   const [aba, setAba] = useState('turmas');
-  const [d, setD] = useState({ cursos: [], precos: [], turmas: [], ocup: [], aulas: [], mats: [], pags: [] });
+  const [d, setD] = useState({ cursos: [], precos: [], turmas: [], ocup: [], aulas: [], mats: [], pags: [], parc: [], certs: [], coms: [] });
+  const [fase2, setFase2] = useState(true);
+  const [novaPre, setNovaPre] = useState(null);
+  const [novoCom, setNovoCom] = useState(null);
   const [pendente, setPendente] = useState(false);
   const [erro, setErro] = useState('');
   const [ok, setOk] = useState('');
@@ -56,7 +60,16 @@ export default function Escola({ clientes = [], onRecarregar }) {
     if (q.some(r => erroDeSchema(r.error))) { setPendente(true); return; }
     const e = q.find(r => r.error); if (e) { setErro(e.error.message); return; }
     const [cursos, precos, turmas, ocup, aulas, mats, pags] = q.map(r => r.data || []);
-    setPendente(false); setErro(''); setD({ cursos, precos, turmas, ocup, aulas, mats, pags });
+    // Fase 2 (pré-matrícula, mensalidades, certificados, mensagens): tabelas novas podem ainda não existir no banco.
+    const q2 = await Promise.all([
+      supabase.from('financeiro_receber').select('*').not('escola_matricula_id', 'is', null).order('data_vencimento'),
+      supabase.from('escola_certificados').select('*').order('emitido_em', { ascending: false }),
+      supabase.from('escola_comunicados').select('*').order('agendado_para', { ascending: false }).limit(200),
+    ]);
+    const tem2 = !q2.some(r => r.error);
+    setFase2(tem2);
+    const [parc, certs, coms] = tem2 ? q2.map(r => r.data || []) : [[], [], []];
+    setPendente(false); setErro(''); setD({ cursos, precos, turmas, ocup, aulas, mats, pags, parc, certs, coms });
   };
   useEffect(() => { carregar(); }, []);
 
@@ -101,10 +114,14 @@ export default function Escola({ clientes = [], onRecarregar }) {
           <h2 style={{ margin: 0, fontSize: 22 }}>Escola de Moda & Costura</h2>
           <div style={{ color: '#6b7280', fontSize: 13 }}>Cursos, turmas, matrículas e pagamentos. O pagamento na Cakto confirma a matrícula automaticamente.</div>
         </div>
-        <BtnPrimary onClick={() => setNova({ cliente_id: '', turma_id: '', modalidade: '' })}>+ Nova matrícula</BtnPrimary>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {fase2 && <BtnSecondary onClick={() => setNovaPre({ cliente_id: '', curso_slug: '', preferencia_horario: '', experiencia: '', tem_maquina: '' })}>+ Pré-matrícula</BtnSecondary>}
+          <BtnPrimary onClick={() => setNova({ cliente_id: '', turma_id: '', modalidade: '' })}>+ Nova matrícula</BtnPrimary>
+        </div>
       </div>
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
       {ok && <Aviso tipo="ok">{ok}</Aviso>}
+      {!fase2 && <Aviso tipo="atencao">Pré-matrícula, mensalidades, certificados e mensagens do grupo precisam da migração escola_fase2 no banco.</Aviso>}
       {resumo.precosPendentes > 0 && <Aviso tipo="atencao">{resumo.precosPendentes} preços ainda são proposta do Plano Mestre (não aprovados). Aprove na aba Cursos e preços antes de abrir as inscrições.</Aviso>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 20 }}>
@@ -113,11 +130,88 @@ export default function Escola({ clientes = [], onRecarregar }) {
       </div>
 
       <TabBar active={aba} onChange={setAba} tabs={[
+        { id: 'fila', label: 'Pré-matrículas', count: d.mats.filter(m => ['interessada', 'pre_matricula', 'lista_espera'].includes(m.status)).length },
         { id: 'turmas', label: 'Turmas', count: d.turmas.length },
         { id: 'matriculas', label: 'Matrículas', count: d.mats.filter(m => !['cancelada', 'concluida'].includes(m.status)).length },
         { id: 'cursos', label: 'Cursos e preços' },
         { id: 'pagamentos', label: 'Pagamentos', count: d.pags.length },
+        ...(fase2 ? [
+          { id: 'mensalidades', label: 'Mensalidades', count: d.parc.filter(p => p.status !== 'pago').length },
+          { id: 'mensagens', label: 'Mensagens', count: d.coms.filter(c => c.status === 'agendado').length },
+          { id: 'certificados', label: 'Certificados', count: d.certs.length },
+        ] : []),
       ]} />
+
+      {aba === 'fila' && (
+        <div>
+          <Aviso tipo="info">Pré-matrícula é sem custo e entra na fila do curso por ordem de chegada. Quando a turma fechar, abra a turma e use “Fechar turma e chamar para pagar”: as primeiras da fila recebem o link da matrícula e o resto fica na lista de espera.</Aviso>
+          {d.cursos.filter(c => d.mats.some(m => m.curso_id === c.id && ['interessada', 'pre_matricula', 'lista_espera'].includes(m.status))).map(c => {
+            const fila = d.mats.filter(m => m.curso_id === c.id && ['interessada', 'pre_matricula', 'lista_espera'].includes(m.status)).sort((a, b) => a.created_at.localeCompare(b.created_at));
+            return (
+              <Card key={c.id} style={{ marginBottom: 14 }}>
+                <div style={{ fontWeight: 700, marginBottom: 8 }}>{c.nome} · {fila.length} na fila</div>
+                {fila.map((m, i) => {
+                  const cl = cliente(m.cliente_id); const st = ST_MAT[m.status] || {};
+                  return (
+                    <div key={m.id} onClick={() => setMatSel({ ...m })} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '7px 0', borderTop: '1px solid #f3f4f6', cursor: 'pointer', fontSize: 13, flexWrap: 'wrap' }}>
+                      <div style={{ width: 26, color: '#9ca3af' }}>{i + 1}º</div>
+                      <div style={{ flex: 1, minWidth: 200 }}><b>{cl?.nome || 'Cliente'}</b> <span style={{ color: '#9ca3af' }}>{cl?.telefone || ''}</span>
+                        <div style={{ color: '#6b7280', fontSize: 12 }}>{[m.preferencia_horario && 'prefere ' + m.preferencia_horario, m.experiencia, m.tem_maquina === true ? 'tem máquina' : m.tem_maquina === false ? 'sem máquina' : null, m.origem, fmtDate(m.created_at)].filter(Boolean).join(' · ')}</div></div>
+                      {m.turma_id && <span style={{ fontSize: 12, color: '#6b7280' }}>{turma(m.turma_id)?.nome}</span>}
+                      <Badge label={st.label || m.status} color={st.cor} />
+                    </div>);
+                })}
+              </Card>);
+          })}
+          {!d.mats.some(m => ['interessada', 'pre_matricula', 'lista_espera'].includes(m.status)) && <Card><div style={{ color: '#9ca3af', fontSize: 14 }}>Ninguém na fila ainda.</div></Card>}
+        </div>)}
+
+      {aba === 'mensalidades' && (
+        <Card>
+          <div style={{ fontSize: 13, color: '#6b7280', marginBottom: 10 }}>Cobranças da Escola. Também aparecem no Financeiro (categoria Escola). O pagamento confirmado pelo gateway dá baixa sozinho na mais antiga.</div>
+          {d.parc.length === 0 && <div style={{ color: '#9ca3af', fontSize: 14 }}>Nenhuma cobrança ainda. Elas são criadas quando a aluna é chamada para pagar ou matriculada.</div>}
+          {d.parc.map(p => {
+            const vencida = p.status !== 'pago' && p.data_vencimento < new Date().toISOString().slice(0, 10);
+            return (
+              <div key={p.id} style={{ display: 'flex', gap: 12, padding: '8px 0', borderBottom: '1px solid #f3f4f6', fontSize: 13, alignItems: 'center', flexWrap: 'wrap' }}>
+                <div style={{ width: 90, color: vencida ? '#dc2626' : undefined, fontWeight: vencida ? 700 : 400 }}>{fmtDate(p.data_vencimento)}</div>
+                <div style={{ flex: 1, minWidth: 220 }}><b>{cliente(p.cliente_id)?.nome || '—'}</b> · {p.descricao}</div>
+                <div style={{ fontWeight: 700, width: 100, textAlign: 'right' }}>{brl(p.valor)}</div>
+                {p.status === 'pago' ? <Badge label={'Pago ' + fmtDate(p.pago_em)} color="#16a34a" />
+                  : <BtnSecondary small disabled={ocupado} onClick={() => exec(() => supabase.from('financeiro_receber').update({ status: 'pago', pago_em: new Date().toISOString(), valor_pago: p.valor }).eq('id', p.id), 'Baixa registrada.')}>Marcar pago</BtnSecondary>}
+              </div>);
+          })}
+        </Card>)}
+
+      {aba === 'mensagens' && (
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ fontSize: 13, color: '#6b7280' }}>Mensagens para o grupo de WhatsApp da turma, para cada aluna ou para a lista de espera. O fluxo da Escola no n8n envia na hora marcada.</div>
+            <BtnPrimary small onClick={() => setNovoCom({ turma_id: '', curso_id: '', destino: 'grupo_turma', mensagem: '', agendado_para: '' })}>+ Nova mensagem</BtnPrimary>
+          </div>
+          <Card>
+            {d.coms.length === 0 && <div style={{ color: '#9ca3af', fontSize: 14 }}>Nenhuma mensagem ainda.</div>}
+            {d.coms.map(k => (
+              <div key={k.id} style={{ display: 'flex', gap: 12, padding: '8px 0', borderBottom: '1px solid #f3f4f6', fontSize: 13, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                <div style={{ width: 120 }}>{fmtDateTime(k.agendado_para)}</div>
+                <div style={{ flex: 1, minWidth: 220 }}><b>{DESTINO[k.destino]}</b> · {turma(k.turma_id)?.nome || curso(k.curso_id)?.nome || ''}<div style={{ whiteSpace: 'pre-wrap', color: '#374151' }}>{k.mensagem}</div>{k.erro && <div style={{ color: '#dc2626' }}>{k.erro}</div>}</div>
+                <Badge label={k.status} color={k.status === 'enviado' ? '#16a34a' : k.status === 'erro' ? '#dc2626' : '#d97706'} />
+                {k.status === 'agendado' && <BtnSecondary small onClick={() => exec(() => supabase.from('escola_comunicados').update({ status: 'cancelado' }).eq('id', k.id), 'Mensagem cancelada.')}>Cancelar</BtnSecondary>}
+              </div>))}
+          </Card>
+        </div>)}
+
+      {aba === 'certificados' && (
+        <Card>
+          {d.certs.length === 0 && <div style={{ color: '#9ca3af', fontSize: 14 }}>Nenhum certificado emitido. Emita pela matrícula da aluna (exige 75% de presença nas aulas realizadas).</div>}
+          {d.certs.map(c => (
+            <div key={c.id} style={{ display: 'flex', gap: 12, padding: '8px 0', borderBottom: '1px solid #f3f4f6', fontSize: 13, alignItems: 'center', flexWrap: 'wrap', opacity: c.cancelado ? 0.5 : 1 }}>
+              <div style={{ width: 130, fontFamily: 'monospace' }}>{c.codigo}</div>
+              <div style={{ flex: 1, minWidth: 200 }}><b>{c.nome_aluna}</b> · {c.curso_nome} · {c.carga_horaria_h}h · {c.frequencia_pct != null ? c.frequencia_pct + '% presença' : 'emitido manualmente'}</div>
+              <div>{fmtDate(c.data_conclusao)}</div>
+              <BtnSecondary small onClick={() => imprimirCertificado(c)}>Imprimir / PDF</BtnSecondary>
+            </div>))}
+        </Card>)}
 
       {aba === 'turmas' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 14 }}>
@@ -215,7 +309,17 @@ export default function Escola({ clientes = [], onRecarregar }) {
           mats={d.mats.filter(m => m.turma_id === turmaSel.id && m.status !== 'cancelada')} cliente={cliente} ocupado={ocupado}
           onSalvarTurma={async (patch) => { if (await exec(() => supabase.from('escola_turmas').update(patch).eq('id', turmaSel.id), 'Turma salva.')) setTurmaSel(s => ({ ...s, ...patch })); }}
           onSalvarAula={(id, patch) => exec(() => supabase.from('escola_aulas').update(patch).eq('id', id), 'Aula salva.')}
-          onAbrirMat={(m) => { setTurmaSel(null); setMatSel({ ...m }); }} />}
+          onAbrirMat={(m) => { setTurmaSel(null); setMatSel({ ...m }); }} fase2={fase2}
+          filaCurso={d.mats.filter(m => m.curso_id === turmaSel.curso_id && ['interessada', 'pre_matricula', 'lista_espera'].includes(m.status) && (!m.turma_id || m.turma_id === turmaSel.id)).length}
+          onFechar={async () => {
+            if (!confirm('Fechar a turma? As primeiras da fila (até completar as vagas) recebem o link para pagar a matrícula; as demais ficam na lista de espera.')) return;
+            setOcupado(true); setErro(''); setOk('');
+            const { data, error } = await supabase.rpc('escola_fechar_turma', { p_turma_id: turmaSel.id });
+            setOcupado(false);
+            if (error || !data?.ok) { setErro(error?.message || 'Não foi possível fechar: ' + (data?.erro || '')); return; }
+            setOk(`Turma fechada: ${data.chamadas_para_pagar} chamadas para pagar, ${data.lista_espera} na lista de espera.`);
+            setTurmaSel(null); await carregar();
+          }} />}
       </Drawer>
 
       <Drawer open={!!matSel} onClose={() => setMatSel(null)} title="Matrícula" width={520}>
@@ -245,6 +349,23 @@ export default function Escola({ clientes = [], onRecarregar }) {
               if (['matriculada', 'cursando'].includes(matSel.status) && !matSel.pago_em) patch.pago_em = new Date().toISOString();
               if (await exec(() => supabase.from('escola_matriculas').update(patch).eq('id', matSel.id), 'Matrícula salva.')) setMatSel(null);
             }}>Salvar</BtnPrimary>
+            {fase2 && ['matriculada', 'cursando', 'concluida'].includes(matSel.status) && (
+              <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid #f3f4f6' }}>
+                <b style={{ fontSize: 13 }}>Certificado</b>
+                {d.certs.filter(c => c.matricula_id === matSel.id && !c.cancelado).map(c => (
+                  <div key={c.id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, margin: '6px 0' }}>{c.codigo} · {c.curso_nome}<BtnSecondary small onClick={() => imprimirCertificado(c)}>Imprimir / PDF</BtnSecondary></div>))}
+                <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+                  <BtnSecondary small disabled={ocupado} onClick={async () => {
+                    setOcupado(true); setErro(''); setOk('');
+                    let { data, error } = await supabase.rpc('escola_emitir_certificado', { p_matricula_id: matSel.id });
+                    if (!error && data?.erro === 'frequencia_insuficiente' && confirm(`Presença de ${data.frequencia_pct ?? 0}% (${data.presencas} de ${data.aulas_realizadas} aulas realizadas). Emitir mesmo assim?`))
+                      ({ data, error } = await supabase.rpc('escola_emitir_certificado', { p_matricula_id: matSel.id, p_forcar: true }));
+                    setOcupado(false);
+                    if (error || !data?.ok) { setErro(error?.message || 'Certificado não emitido: ' + (data?.erro || '')); return; }
+                    setOk(data.ja_existia ? 'Esse certificado já existia.' : 'Certificado ' + data.codigo + ' emitido.'); await carregar();
+                  }}>Emitir certificado do módulo</BtnSecondary>
+                </div>
+              </div>)}
             {['matriculada', 'cursando'].includes(matSel.status) && !matSel.boas_vindas_enviada_em && <div style={{ fontSize: 12, color: '#6b7280', marginTop: 10 }}>Ao marcar como matriculada, a Júlia envia as boas-vindas automaticamente (quando o fluxo da Escola estiver ligado).</div>}
           </div>)}
       </Drawer>
@@ -261,6 +382,45 @@ export default function Escola({ clientes = [], onRecarregar }) {
               const slug = (novoCurso.tipo + '-' + novoCurso.nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) + '-' + Date.now().toString(36).slice(-4);
               if (await exec(() => supabase.from('escola_cursos').insert({ slug, nome: novoCurso.nome.trim(), tipo: novoCurso.tipo, area: novoCurso.area, descricao: novoCurso.descricao || null, modulos: 1, aulas_por_modulo: 1, ativo: false, status_aprovacao: 'rascunho', ordem: 30 }), 'Rascunho criado.')) setNovoCurso(null);
             }}>Criar rascunho</BtnPrimary>
+          </div>)}
+      </Drawer>
+
+      <Drawer open={!!novaPre} onClose={() => setNovaPre(null)} title="Pré-matrícula (sem custo)" width={480}>
+        {novaPre && (
+          <div>
+            <SeletorCliente clientes={clientes} value={novaPre.cliente_id} onChange={v => setNovaPre({ ...novaPre, cliente_id: v })} label="Interessada" />
+            <Campo label="Curso" value={novaPre.curso_slug} onChange={v => setNovaPre({ ...novaPre, curso_slug: v })} options={d.cursos.filter(c => c.ativo).map(c => ({ value: c.slug, label: c.nome }))} />
+            <Campo label="Preferência de horário" value={novaPre.preferencia_horario} onChange={v => setNovaPre({ ...novaPre, preferencia_horario: v })} placeholder="Ex.: terça à tarde, sábado de manhã" />
+            <Campo label="O que já sabe de costura" value={novaPre.experiencia} onChange={v => setNovaPre({ ...novaPre, experiencia: v })} placeholder="Ex.: nunca costurou; faz barras" />
+            <Campo label="Tem máquina em casa?" value={novaPre.tem_maquina} onChange={v => setNovaPre({ ...novaPre, tem_maquina: v })} options={[{ value: 'true', label: 'Sim' }, { value: 'false', label: 'Não' }]} />
+            <BtnPrimary disabled={ocupado || !novaPre.cliente_id || !novaPre.curso_slug} onClick={async () => {
+              const cl = cliente(novaPre.cliente_id);
+              if (!cl?.telefone && !cl?.email) { setErro('A cliente precisa ter telefone ou e-mail.'); return; }
+              setOcupado(true); setErro(''); setOk('');
+              const { data, error } = await supabase.rpc('escola_pre_matricula_lista', { p_telefone: cl.telefone || null, p_nome: cl.nome, p_curso_slug: novaPre.curso_slug, p_email: cl.email || null,
+                p_preferencia_horario: novaPre.preferencia_horario || null, p_experiencia: novaPre.experiencia || null, p_tem_maquina: novaPre.tem_maquina === '' ? null : novaPre.tem_maquina === 'true', p_origem: 'CRM' });
+              setOcupado(false);
+              if (error || !data?.ok) { setErro(error?.message || 'Não foi possível: ' + (data?.erro || '')); return; }
+              setOk(`${cl.nome} está na fila de ${data.curso} (${data.posicao_na_fila}º lugar).`); setNovaPre(null); setAba('fila'); await carregar();
+            }}>Salvar pré-matrícula</BtnPrimary>
+          </div>)}
+      </Drawer>
+
+      <Drawer open={!!novoCom} onClose={() => setNovoCom(null)} title="Nova mensagem da Escola" width={500}>
+        {novoCom && (
+          <div>
+            <Campo label="Para quem" value={novoCom.destino} onChange={v => setNovoCom({ ...novoCom, destino: v })} options={opts(DESTINO)} />
+            {novoCom.destino === 'lista_espera_curso'
+              ? <Campo label="Curso" value={novoCom.curso_id} onChange={v => setNovoCom({ ...novoCom, curso_id: v })} options={d.cursos.map(c => ({ value: c.id, label: c.nome }))} />
+              : <Campo label="Turma" value={novoCom.turma_id} onChange={v => setNovoCom({ ...novoCom, turma_id: v })} options={d.turmas.filter(t => t.status !== 'cancelada').map(t => ({ value: t.id, label: t.nome + (t.whatsapp_grupo_id ? '' : ' (sem grupo cadastrado)') }))} />}
+            {novoCom.destino === 'grupo_turma' && novoCom.turma_id && !turma(novoCom.turma_id)?.whatsapp_grupo_id && <Aviso tipo="atencao">Essa turma ainda não tem o id do grupo de WhatsApp. Cadastre na turma antes, senão a mensagem não sai.</Aviso>}
+            <Campo label="Mensagem" type="textarea" rows={5} value={novoCom.mensagem} onChange={v => setNovoCom({ ...novoCom, mensagem: v })} />
+            <Campo label="Enviar em (vazio = agora)" type="datetime-local" value={novoCom.agendado_para} onChange={v => setNovoCom({ ...novoCom, agendado_para: v })} />
+            <BtnPrimary disabled={ocupado || !novoCom.mensagem.trim() || (novoCom.destino === 'lista_espera_curso' ? !novoCom.curso_id : !novoCom.turma_id)} onClick={async () => {
+              const row = { destino: novoCom.destino, mensagem: novoCom.mensagem.trim(), turma_id: novoCom.destino === 'lista_espera_curso' ? null : novoCom.turma_id, curso_id: novoCom.destino === 'lista_espera_curso' ? novoCom.curso_id : turma(novoCom.turma_id)?.curso_id,
+                agendado_para: novoCom.agendado_para ? new Date(novoCom.agendado_para).toISOString() : new Date().toISOString() };
+              if (await exec(() => supabase.from('escola_comunicados').insert(row), 'Mensagem agendada.')) setNovoCom(null);
+            }}>Agendar</BtnPrimary>
           </div>)}
       </Drawer>
 
@@ -308,8 +468,8 @@ function PrecoLinha({ p, titulo, onSalvar }) {
     </div>);
 }
 
-function TurmaDetalhe({ t, curso, aulas, mats, cliente, ocupado, onSalvarTurma, onSalvarAula, onAbrirMat }) {
-  const [f, setF] = useState({ status: t.status, vagas_min: t.vagas_min, vagas_max: t.vagas_max, local: t.local || '', observacoes: t.observacoes || '' });
+function TurmaDetalhe({ t, curso, aulas, mats, cliente, ocupado, onSalvarTurma, onSalvarAula, onAbrirMat, fase2, filaCurso, onFechar }) {
+  const [f, setF] = useState({ status: t.status, vagas_min: t.vagas_min, vagas_max: t.vagas_max, local: t.local || '', observacoes: t.observacoes || '', whatsapp_grupo_id: t.whatsapp_grupo_id || '', whatsapp_grupo_link: t.whatsapp_grupo_link || '', carga_horaria_h: t.carga_horaria_h ?? '' });
   return (
     <div>
       <div style={{ fontSize: 13, color: '#6b7280', marginBottom: 12 }}>{curso?.nome} · Módulo {t.modulo} · {t.dia_semana} {hora(t.hora_inicio)}–{hora(t.hora_fim)} · {fmtDate(t.data_inicio)} a {fmtDate(t.data_fim)} · código {t.codigo}</div>
@@ -321,7 +481,18 @@ function TurmaDetalhe({ t, curso, aulas, mats, cliente, ocupado, onSalvarTurma, 
         <Campo label="Local" value={f.local} onChange={v => setF({ ...f, local: v })} />
       </div>
       <Campo label="Observações" type="textarea" rows={2} value={f.observacoes} onChange={v => setF({ ...f, observacoes: v })} />
-      <BtnPrimary small disabled={ocupado} onClick={() => onSalvarTurma({ status: f.status, vagas_min: Number(f.vagas_min), vagas_max: Number(f.vagas_max), local: f.local || null, observacoes: f.observacoes || null })}>Salvar turma</BtnPrimary>
+      {fase2 && (<>
+        <div style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 1fr', gap: 10 }}>
+          <Campo label="Id do grupo WhatsApp" value={f.whatsapp_grupo_id} onChange={v => setF({ ...f, whatsapp_grupo_id: v })} placeholder="1203...@g.us" />
+          <Campo label="Link de convite do grupo" value={f.whatsapp_grupo_link} onChange={v => setF({ ...f, whatsapp_grupo_link: v })} placeholder="https://chat.whatsapp.com/..." />
+          <Campo label="Carga horária (h)" type="number" value={f.carga_horaria_h} onChange={v => setF({ ...f, carga_horaria_h: v })} />
+        </div>
+      </>)}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <BtnPrimary small disabled={ocupado} onClick={() => onSalvarTurma({ status: f.status, vagas_min: Number(f.vagas_min), vagas_max: Number(f.vagas_max), local: f.local || null, observacoes: f.observacoes || null,
+          ...(fase2 ? { whatsapp_grupo_id: f.whatsapp_grupo_id.trim() || null, whatsapp_grupo_link: f.whatsapp_grupo_link.trim() || null, carga_horaria_h: f.carga_horaria_h === '' ? null : Number(f.carga_horaria_h) } : {}) })}>Salvar turma</BtnPrimary>
+        {fase2 && !['encerrada', 'cancelada'].includes(t.status) && <BtnSecondary small disabled={ocupado || !filaCurso} onClick={onFechar}>Fechar turma e chamar para pagar ({filaCurso} na fila)</BtnSecondary>}
+      </div>
 
       <h4 style={{ margin: '22px 0 8px' }}>Aulas</h4>
       {aulas.map(a => <AulaLinha key={a.id} a={a} onSalvar={(patch) => onSalvarAula(a.id, patch)} />)}
@@ -351,4 +522,26 @@ function AulaLinha({ a, onSalvar }) {
         <BtnSecondary small disabled={!mudou} onClick={() => onSalvar({ data_hora: new Date(f.data_hora).toISOString(), status: f.status, observacoes: f.observacoes || null })}>Salvar</BtnSecondary>
       </div>
     </div>);
+}
+
+// Certificado em A4 paisagem, aberto numa janela para imprimir ou salvar em PDF.
+function imprimirCertificado(c) {
+  const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const data = new Date((c.data_conclusao || '') + 'T12:00:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const w = window.open('', '_blank');
+  if (!w) { alert('Libere pop-ups para imprimir o certificado.'); return; }
+  w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Certificado ${esc(c.codigo)}</title>
+<style>@page{size:A4 landscape;margin:0}body{margin:0;font-family:Georgia,serif;color:#2b2b2b}
+.f{box-sizing:border-box;width:297mm;height:210mm;padding:18mm;display:flex}
+.b{flex:1;border:2px solid #c4a45a;outline:1px solid #c4a45a;outline-offset:-8px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16mm}
+.m{letter-spacing:.35em;font-size:13px;color:#c4a45a}h1{font-weight:400;font-size:40px;margin:10px 0 24px;letter-spacing:.08em}
+.n{font-size:32px;font-style:italic;margin:10px 0 14px}.t{font-size:16px;line-height:1.7;max-width:190mm}
+.a{margin-top:22mm;display:flex;gap:40mm;font-size:13px}.a div{border-top:1px solid #2b2b2b;padding-top:6px;min-width:60mm}
+.c{position:absolute;bottom:22mm;right:26mm;font-family:monospace;font-size:11px;color:#888}</style></head>
+<body><div class="f"><div class="b"><div class="m">ESCOLA DE MODA &amp; COSTURA · DAS G</div><h1>Certificado</h1>
+<div class="t">Certificamos que</div><div class="n">${esc(c.nome_aluna)}</div>
+<div class="t">concluiu o curso <b>${esc(c.curso_nome)}</b>, com carga horária de ${esc(c.carga_horaria_h)} horas${c.frequencia_pct != null ? ` e ${esc(c.frequencia_pct)}% de presença` : ''}, em ${esc(data)}.</div>
+<div class="a"><div>Juliana Pereira<br>Direção</div><div>Professora responsável</div></div></div></div>
+<div class="c">Código de validação: ${esc(c.codigo)}</div><script>setTimeout(()=>print(),300)<\/script></body></html>`);
+  w.document.close();
 }
