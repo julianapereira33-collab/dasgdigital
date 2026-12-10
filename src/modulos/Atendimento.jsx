@@ -55,7 +55,8 @@ export default function Atendimento({ clientes, os, agenda, quizEnvios, clienteF
   async function criarAtendimento() {
     if (!novo?.cliente_id) { setErro('Escolha a cliente.'); return; }
     setOcupado('novo'); setErro('');
-    const r = await criarOS({ cliente: cli(novo.cliente_id), listaOS: os, descricao: novo.descricao, tipo_atendimento: novo.tipo, etapaInicial: 'atendimento' });
+    const cliente = cli(novo.cliente_id) || (await supabase.from('clientes').select('*').eq('id', novo.cliente_id).single()).data;
+    const r = await criarOS({ cliente, listaOS: os, descricao: novo.descricao, tipo_atendimento: novo.tipo, etapaInicial: 'atendimento' });
     setOcupado('');
     if (r.error) { setErro(msgErro(r.error)); return; }
     await onRecarregar(); setNovo(null); setAberta(r.data.id); setAviso(`Atendimento ${r.data.numero} aberto.`);
@@ -83,7 +84,7 @@ export default function Atendimento({ clientes, os, agenda, quizEnvios, clienteF
           <div style={{ marginBottom: 14 }}>{!novo ? <><BtnPrimary onClick={() => setNovo({ cliente_id: '', tipo: TIPO_PADRAO, descricao: '' })}>+ Novo atendimento de consultoria (quiz)</BtnPrimary> <BtnSecondary onClick={() => onNavegar?.('atendimentos', { novo: true })}>Outro tipo: Escola, Ateliê, venda pronta entrega...</BtnSecondary></> : (
             <Card style={{ background: '#fffdf7' }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <SeletorCliente clientes={clientes} value={novo.cliente_id} onChange={v => setNovo(n => ({ ...n, cliente_id: v }))} onCadastrar={() => onNavegar?.('clientes')} />
+                <SeletorCliente clientes={clientes} value={novo.cliente_id} onChange={v => setNovo(n => ({ ...n, cliente_id: v }))} onRecarregar={onRecarregar} origem="atendimento" />
                 <Campo label="Tipo de atendimento" value={novo.tipo} onChange={v => setNovo(n => ({ ...n, tipo: v }))} options={opcoesTipo(novo.tipo)} />
               </div>
               <Campo label="Do que se trata (opcional)" value={novo.descricao} onChange={v => setNovo(n => ({ ...n, descricao: v }))} />

@@ -90,14 +90,18 @@ export function erroDeSchema(error) {
 
 // Busca de cliente por nome/telefone + lista filtrada. Usado em Atendimento, Pedidos de Venda etc.
 // Busca sem acento e sem diferença de maiúsculas; telefone comparado sem o 55 do Brasil.
-export const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+export const semAcento = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const telNacional = (s) => { const d = String(s || '').replace(/\D/g, ''); return d.length >= 12 && d.startsWith('55') ? d.slice(2) : d; };
 
-export function SeletorCliente({ clientes, value, onChange, label = 'Cliente', onCadastrar, onRemota }) {
+// Seletor de cliente usado em todo o CRM (OS, atendimentos, vendas, agenda, financeiro...).
+// "+ Cadastrar nova cliente" abre o cadastro rápido ali mesmo, sem ir para a aba Clientes.
+// onCadastrar (opcional) troca esse comportamento; botaoMais mostra também o ícone ＋ ao lado do rótulo.
+export function SeletorCliente({ clientes, value, onChange, label = 'Cliente', onCadastrar, onRemota, onRecarregar, botaoMais = false, origem = 'crm' }) {
   const [q, setQ] = useState('');
   const [aberto, setAberto] = useState(false);
   const [remotas, setRemotas] = useState([]);
   const [escolhida, setEscolhida] = useState(null);
+  const [nova, setNova] = useState(null); // texto inicial do cadastro rápido, ou null se fechado
   const sel = value ? (clientes.find(c => c.id === value) || (escolhida?.id === value ? escolhida : null)) : null;
   const t = semAcento(q.trim());
   const digitos = telNacional(t);
@@ -118,10 +122,16 @@ export function SeletorCliente({ clientes, value, onChange, label = 'Cliente', o
     return () => clearTimeout(id);
   }, [t, achadas.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const opcoes = achadas.length ? achadas : remotas;
-  const escolher = (c) => { if (!clientes.some(x => x.id === c.id)) { setEscolhida(c); onRemota?.(c); } onChange(c.id); setQ(''); setAberto(false); };
+  const escolher = (c) => {
+    if (!clientes.some(x => x.id === c.id)) { setEscolhida(c); onRemota?.(c); onRecarregar?.(); }
+    onChange(c.id); setQ(''); setAberto(false);
+  };
+  const cadastrar = (texto = '') => { setAberto(false); if (onCadastrar) onCadastrar(texto); else setNova(texto); };
   const st = { width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 14, boxSizing: 'border-box', fontFamily: 'inherit', background: '#fff' };
   return (
     <div style={{ marginBottom: 14, position: 'relative' }}>
+      {botaoMais && <button type="button" title="Cadastrar nova cliente" aria-label="Cadastrar nova cliente" onClick={() => (nova != null ? setNova(null) : cadastrar(''))}
+        style={{ position: 'absolute', right: 0, top: -4, width: 28, height: 28, borderRadius: '50%', border: '1px solid #c4a45a', background: nova != null ? '#c4a45a' : '#fff', color: nova != null ? '#fff' : '#c4a45a', fontSize: 18, lineHeight: '24px', cursor: 'pointer', padding: 0, zIndex: 1 }}>＋</button>}
       <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#6b7280', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>{label}</label>
       {sel && !aberto ? (
         <div style={{ ...st, display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#fffdf7', borderColor: '#c4a45a' }}>
@@ -139,22 +149,30 @@ export function SeletorCliente({ clientes, value, onChange, label = 'Cliente', o
                 </div>))}
               {opcoes.length === 0 && <div style={{ padding: '8px 10px', fontSize: 13, color: '#9ca3af' }}>Nenhum cadastro encontrado.</div>}
               {opcoes.length > 8 && <div style={{ padding: '6px 10px', fontSize: 12, color: '#9ca3af' }}>+{opcoes.length - 8} — continue digitando para filtrar</div>}
-              {onCadastrar && <div style={{ padding: '8px 10px', fontSize: 13 }}><button type="button" onMouseDown={e => { e.preventDefault(); setAberto(false); onCadastrar(q.trim()); }} style={{ border: 'none', background: 'none', color: '#c4a45a', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>+ Cadastrar nova cliente</button></div>}
+              <div style={{ padding: '8px 10px', fontSize: 13 }}><button type="button" onMouseDown={e => { e.preventDefault(); cadastrar(q.trim()); }} style={{ border: 'none', background: 'none', color: '#c4a45a', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>+ Cadastrar nova cliente</button></div>
             </div>)}
         </>
       )}
+      {nova != null && <NovaCliente texto={nova} clientes={clientes} origem={origem} onPronta={c => { setNova(null); escolher(c); }} onCancelar={() => setNova(null)} />}
     </div>
   );
 }
 
-// Escolher cliente (com busca) e, pelo ícone ＋, cadastrar uma nova sem sair da tela.
-// Pede o básico para atender e, se quiser, os dados da nota fiscal (CPF/CNPJ e endereço pelo CEP).
+// Mesmo seletor, já com o ícone ＋ ao lado do rótulo.
+export function ClienteRapido(props) {
+  return <SeletorCliente {...props} botaoMais />;
+}
+
+// Cadastro rápido: o básico para atender e, se quiser, os dados da nota fiscal (CPF/CNPJ e endereço pelo CEP).
 const CLIENTE_VAZIA = { nome: '', telefone: '', email: '', doc: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', codigo_ibge: '' };
-export function ClienteRapido({ clientes, value, onChange, onRecarregar, label = 'Cliente', origem = 'crm' }) {
-  const [novo, setNovo] = useState(null);
+function NovaCliente({ texto = '', clientes, origem, onPronta, onCancelar }) {
+  const [novo, setNovo] = useState(() => {
+    const dig = texto.replace(/\D/g, '');
+    const ehTelefone = dig.length >= 8 && dig.length === texto.replace(/[\s()+-]/g, '').length;
+    return { ...CLIENTE_VAZIA, ...(ehTelefone ? { telefone: texto } : { nome: texto }) };
+  });
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const abrirNovo = (texto = '') => { setErro(''); const dig = texto.replace(/\D/g, ''); setNovo({ ...CLIENTE_VAZIA, ...(dig.length >= 8 && dig.length === texto.replace(/[\s()+-]/g, '').length ? { telefone: texto } : { nome: texto }) }); };
   const set = (k) => (e) => setNovo(n => ({ ...n, [k]: e.target.value }));
   async function buscarCep() {
     const cep = novo.cep.replace(/\D/g, '');
@@ -168,8 +186,9 @@ export function ClienteRapido({ clientes, value, onChange, onRecarregar, label =
     if (!novo.nome.trim()) { setErro('Informe o nome.'); return; }
     const tel = telNacional(novo.telefone);
     if (tel.length >= 8) {
-      const ja = clientes.find(c => telNacional(c.telefone).slice(-8) === tel.slice(-8));
-      if (ja && window.confirm(`${ja.nome} já está cadastrada com esse telefone. Usar o cadastro dela?`)) { onChange(ja.id); setNovo(null); return; }
+      let ja = clientes.find(c => telNacional(c.telefone).slice(-8) === tel.slice(-8));
+      if (!ja) { const { data } = await supabase.from('clientes').select('*').ilike('telefone', `%${tel.slice(-8)}%`).limit(1); ja = data?.[0]; }
+      if (ja && window.confirm(`${ja.nome} já está cadastrada com esse telefone. Usar o cadastro dela?`)) { onPronta(ja); return; }
     }
     setOcupado(true); setErro('');
     const doc = novo.doc.replace(/\D/g, '');
@@ -179,49 +198,41 @@ export function ClienteRapido({ clientes, value, onChange, onRecarregar, label =
     const { data, error } = await supabase.from('clientes').insert(limpos).select().single();
     setOcupado(false);
     if (error) { setErro(error.message); return; }
-    await onRecarregar?.();
-    onChange(data.id); setNovo(null);
+    onPronta(data);
   }
   const inp = { padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box', width: '100%' };
   return (
-    <div style={{ position: 'relative' }}>
-      <button type="button" title="Cadastrar nova cliente" aria-label="Cadastrar nova cliente" onClick={() => (novo ? setNovo(null) : abrirNovo())}
-        style={{ position: 'absolute', right: 0, top: -4, width: 28, height: 28, borderRadius: '50%', border: '1px solid #c4a45a', background: novo ? '#c4a45a' : '#fff', color: novo ? '#fff' : '#c4a45a', fontSize: 18, lineHeight: '24px', cursor: 'pointer', padding: 0, zIndex: 1 }}>＋</button>
-      <SeletorCliente clientes={clientes} value={value} onChange={onChange} label={label} onCadastrar={abrirNovo} onRemota={() => onRecarregar?.()} />
-      {novo && (
-        <div style={{ border: '1px solid #c4a45a', borderRadius: 8, padding: 12, marginBottom: 14, background: '#fffdf7' }}>
-          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Nova cliente</div>
-          {erro && <Aviso tipo="erro">{erro}</Aviso>}
-          <div style={{ display: 'grid', gap: 8 }}>
-            <input autoFocus placeholder="Nome completo *" value={novo.nome} onChange={set('nome')} style={inp} />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <input placeholder="WhatsApp (DDD + número)" value={novo.telefone} onChange={set('telefone')} style={inp} />
-              <input placeholder="E-mail" value={novo.email} onChange={set('email')} style={inp} />
-            </div>
-            <div style={{ fontSize: 11, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 4 }}>Para nota fiscal (pode completar depois)</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <input placeholder="CPF ou CNPJ" value={novo.doc} onChange={set('doc')} style={inp} />
-              <input placeholder="CEP" value={novo.cep} onChange={set('cep')} onBlur={buscarCep} style={inp} />
-            </div>
-            {(novo.cep.replace(/\D/g, '').length === 8 || novo.logradouro) && <>
-              <div style={{ display: 'grid', gridTemplateColumns: '3fr 1fr', gap: 8 }}>
-                <input placeholder="Rua" value={novo.logradouro} onChange={set('logradouro')} style={inp} />
-                <input placeholder="Número" value={novo.numero} onChange={set('numero')} style={inp} />
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.4fr 60px', gap: 8 }}>
-                <input placeholder="Complemento" value={novo.complemento} onChange={set('complemento')} style={inp} />
-                <input placeholder="Bairro" value={novo.bairro} onChange={set('bairro')} style={inp} />
-                <input placeholder="Cidade" value={novo.cidade} onChange={set('cidade')} style={inp} />
-                <input placeholder="UF" value={novo.uf} onChange={set('uf')} maxLength={2} style={inp} />
-              </div>
-            </>}
-          </div>
-          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            <BtnPrimary small onClick={salvar} disabled={ocupado}>{ocupado ? 'Salvando...' : 'Cadastrar e selecionar'}</BtnPrimary>
-            <BtnSecondary small onClick={() => setNovo(null)}>Cancelar</BtnSecondary>
-          </div>
+    <div style={{ border: '1px solid #c4a45a', borderRadius: 8, padding: 12, marginTop: 8, background: '#fffdf7' }}>
+      <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Nova cliente</div>
+      {erro && <Aviso tipo="erro">{erro}</Aviso>}
+      <div style={{ display: 'grid', gap: 8 }}>
+        <input autoFocus placeholder="Nome completo *" value={novo.nome} onChange={set('nome')} style={inp} />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <input placeholder="WhatsApp (DDD + número)" value={novo.telefone} onChange={set('telefone')} style={inp} />
+          <input placeholder="E-mail" value={novo.email} onChange={set('email')} style={inp} />
         </div>
-      )}
+        <div style={{ fontSize: 11, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 4 }}>Para nota fiscal (pode completar depois)</div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <input placeholder="CPF ou CNPJ" value={novo.doc} onChange={set('doc')} style={inp} />
+          <input placeholder="CEP" value={novo.cep} onChange={set('cep')} onBlur={buscarCep} style={inp} />
+        </div>
+        {(novo.cep.replace(/\D/g, '').length === 8 || novo.logradouro) && <>
+          <div style={{ display: 'grid', gridTemplateColumns: '3fr 1fr', gap: 8 }}>
+            <input placeholder="Rua" value={novo.logradouro} onChange={set('logradouro')} style={inp} />
+            <input placeholder="Número" value={novo.numero} onChange={set('numero')} style={inp} />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.4fr 60px', gap: 8 }}>
+            <input placeholder="Complemento" value={novo.complemento} onChange={set('complemento')} style={inp} />
+            <input placeholder="Bairro" value={novo.bairro} onChange={set('bairro')} style={inp} />
+            <input placeholder="Cidade" value={novo.cidade} onChange={set('cidade')} style={inp} />
+            <input placeholder="UF" value={novo.uf} onChange={set('uf')} maxLength={2} style={inp} />
+          </div>
+        </>}
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+        <BtnPrimary small onClick={salvar} disabled={ocupado}>{ocupado ? 'Salvando...' : 'Cadastrar e selecionar'}</BtnPrimary>
+        <BtnSecondary small onClick={onCancelar}>Cancelar</BtnSecondary>
+      </div>
     </div>
   );
 }

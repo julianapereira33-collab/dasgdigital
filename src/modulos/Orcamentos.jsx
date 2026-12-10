@@ -10,7 +10,7 @@ import Arquivos from './Arquivos.jsx';
 import PlanilhaMateriais from './PlanilhaMateriais.jsx';
 import PlanilhaPecas from './PlanilhaPecas.jsx';
 import { calcOrcamento, novaPeca } from './precoPlanilha.js';
-import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Campo, Aviso, fmtDate, erroDeSchema } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Campo, Aviso, SeletorCliente, fmtDate, erroDeSchema } from './ui.jsx';
 
 // Orçamento = ficha de formação de preço: materiais + mão de obra + terceiros + custos do ateliê + taxas + lucro.
 // Aprovado → gera as parcelas no Financeiro e avança a OS. Comprovantes ficam anexados à OS.
@@ -211,7 +211,7 @@ export default function Orcamentos({ os, clientes, onRecarregar, osFixoId = '', 
           {avulso && orc && <Card style={{ marginBottom: 14, padding: 14 }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, alignItems: 'end' }}>
               <Campo label="Para quem (nome livre)" value={orc.cliente_nome || ''} onChange={v => set('cliente_nome', v)} placeholder="Opcional" />
-              <Campo label="Cliente cadastrada (opcional)" value={orc.cliente_id || ''} onChange={v => set('cliente_id', v || null)} options={clientes.map(c => ({ value: c.id, label: c.nome }))} />
+              <SeletorCliente clientes={clientes} value={orc.cliente_id || ''} onChange={v => set('cliente_id', v || null)} label="Cliente cadastrada (opcional)" onRecarregar={onRecarregar} origem="orcamento" />
               {orc.id && <Campo label="Vincular a uma OS" value="" onChange={vincularOS} options={ativas.map(o => ({ value: o.id, label: `${o.numero || 'OS'} — ${clientes.find(c => c.id === o.cliente_id)?.nome || ''}` }))} />}
             </div>
             {!orc.id && !usaPecas && <div style={{ fontSize: 12, color: '#6b7280' }}>Salve uma vez para poder lançar os tecidos e materiais.</div>}
