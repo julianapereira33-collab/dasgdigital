@@ -1016,10 +1016,20 @@ export default function DasGCRM() {
   // Recarrega tudo que as telas de Central/Clientes/Agenda/Consultoria usam. Os módulos chamam isto
   // depois de cada gravação. Se a migração 20261102000000 ainda não foi aplicada, as tabelas novas
   // devolvem erro -> bancoPendente liga o aviso na Central em vez de quebrar a tela.
+  // O Supabase devolve no máximo 1.000 linhas por consulta: busca as clientes em páginas para nenhuma ficar de fora da busca.
+  const todasClientes = async () => {
+    const todas = [];
+    for (let de = 0; ; de += 1000) {
+      const r = await supabase.from('clientes').select('*').order('created_at', { ascending: false }).order('id').range(de, de + 999);
+      if (r.error) return { data: todas.length ? todas : null, error: r.error };
+      todas.push(...(r.data || []));
+      if (!r.data || r.data.length < 1000) return { data: todas, error: null };
+    }
+  };
   const recarregar = async () => {
     const [rLeads, rClientes, rOs, rAgenda, rProvas, rTarefas, rResp, rBase, rCanais, rPrompt, rQuiz, rDeps, rCols] = await Promise.all([
       supabase.from('leads').select('*').order('created_at', { ascending: false }),
-      supabase.from('clientes').select('*').order('created_at', { ascending: false }),
+      todasClientes(),
       supabase.from('ordens_servico').select('*').order('created_at', { ascending: false }),
       supabase.from('agenda').select('*').order('data_hora', { ascending: true }),
       supabase.from('provas').select('*').order('data_agendada', { ascending: true }),
