@@ -35,6 +35,7 @@ import CadastroProduto from './modulos/CadastroProduto.jsx';
 import SiteLoja from './modulos/SiteLoja.jsx';
 import Central from './modulos/Central.jsx';
 import Infoprodutos from './modulos/Infoprodutos.jsx';
+import Escola from './modulos/Escola.jsx';
 import AgendaTarefas, { DEPARTAMENTOS as DEPARTAMENTOS_AGENDA } from './modulos/AgendaTarefas.jsx';
 import Clientes from './modulos/Clientes.jsx';
 import Consultoria from './modulos/Consultoria.jsx';
@@ -1252,6 +1253,7 @@ export default function DasGCRM() {
     { id: 'atendimento', label: 'Questionários', dot: quizEnvios.filter(q => q.status === 'respondido' && Date.now() - new Date(q.respondido_em).getTime() < 3 * 86400000).length },
     { id: 'clientes', label: 'Clientes' },
     { id: 'infoprodutos', label: 'Digitais (Cakto)' },
+    { id: 'escola', label: 'Escola (cursos e matrículas)' },
     { id: 'cadastros', label: 'Usuários e departamentos' },
     { id: 'logins', label: 'Logins e senha' },
     { id: 'integracoes', label: 'Integrações' },
@@ -1286,6 +1288,7 @@ export default function DasGCRM() {
     { titulo: 'Clientes', ids: ['clientes'] },
     { titulo: 'Vendas', ids: ['orcamentos', 'pedidosvenda', 'infoprodutos', 'vouchers', 'parceiras', 'afiliadas'] },
     { titulo: 'Ateliê', ids: ['os', 'atendimento', 'consultoria', 'criacao', 'fichas', 'provas', 'compras'] },
+    { titulo: 'Escola', ids: ['escola'] },
     { titulo: 'Financeiro', ids: ['financeiro', 'relatorios', 'dashboard'] },
     { titulo: 'Cadastros', canto: true, ids: ['produtos', 'servicos', 'site'] },
     { titulo: 'Ajustes', canto: true, ids: ['esteiras', 'cadastros', 'logins', 'integracoes'] },
@@ -1317,6 +1320,7 @@ export default function DasGCRM() {
       case 'clientes': return <Clientes clientes={clientes} os={os} quizEnvios={quizEnvios} agenda={agenda} onRecarregar={recarregar} onSalvar={salvarCliente} onIrFluxo={() => setPagina('fluxo')} onNavegar={setPagina} onAbrirOS={abrirOS} onAbrirCom={abrirCom} produtos={produtos} />;
       case 'cadastros': return <Cadastros departamentos={departamentos} colaboradores={colaboradores} onRecarregar={recarregar} />;
       case 'infoprodutos': return <Infoprodutos clientes={clientes} onRecarregar={recarregar} onNavegar={setPagina} />;
+      case 'escola': return <Escola clientes={clientes} onRecarregar={recarregar} />;
       case 'consultoria': return <Consultoria clientes={clientes} os={os} agenda={agenda} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={navegar} />;
       case 'criacao': return <CriacaoOS os={os} clientes={clientes} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={setPagina} />;
       case 'orcamentos': return <OrcamentosOS os={os} clientes={clientes} onRecarregar={recarregar} />;
