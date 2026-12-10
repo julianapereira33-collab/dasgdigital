@@ -164,7 +164,7 @@ export function ClienteRapido(props) {
 }
 
 // Cadastro rápido: o básico para atender e, se quiser, os dados da nota fiscal (CPF/CNPJ e endereço pelo CEP).
-const CLIENTE_VAZIA = { nome: '', telefone: '', email: '', doc: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', codigo_ibge: '' };
+const CLIENTE_VAZIA = { nome: '', telefone: '', email: '', doc: '', nascimento: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', codigo_ibge: '' };
 function NovaCliente({ texto = '', clientes, origem, onPronta, onCancelar }) {
   const [novo, setNovo] = useState(() => {
     const dig = texto.replace(/\D/g, '');
@@ -192,7 +192,7 @@ function NovaCliente({ texto = '', clientes, origem, onPronta, onCancelar }) {
     }
     setOcupado(true); setErro('');
     const doc = novo.doc.replace(/\D/g, '');
-    const campos = { nome: novo.nome.trim(), telefone: novo.telefone, email: novo.email, origem, cep: novo.cep, logradouro: novo.logradouro, numero: novo.numero, complemento: novo.complemento, bairro: novo.bairro, cidade: novo.cidade, uf: novo.uf, codigo_ibge: novo.codigo_ibge,
+    const campos = { nome: novo.nome.trim(), telefone: novo.telefone, email: novo.email, nascimento: novo.nascimento, origem, cep: novo.cep, logradouro: novo.logradouro, numero: novo.numero, complemento: novo.complemento, bairro: novo.bairro, cidade: novo.cidade, uf: novo.uf, codigo_ibge: novo.codigo_ibge,
       ...(doc.length === 14 ? { tipo_pessoa: 'J', cnpj: novo.doc } : doc ? { cpf: novo.doc } : {}) };
     const limpos = Object.fromEntries(Object.entries(campos).filter(([, v]) => v !== '' && v != null));
     const { data, error } = await supabase.from('clientes').insert(limpos).select().single();
@@ -211,11 +211,12 @@ function NovaCliente({ texto = '', clientes, origem, onPronta, onCancelar }) {
           <input placeholder="WhatsApp (DDD + número)" value={novo.telefone} onChange={set('telefone')} style={inp} />
           <input placeholder="E-mail" value={novo.email} onChange={set('email')} style={inp} />
         </div>
-        <div style={{ fontSize: 11, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 4 }}>Para nota fiscal (pode completar depois)</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <input placeholder="CPF ou CNPJ" value={novo.doc} onChange={set('doc')} style={inp} />
-          <input placeholder="CEP" value={novo.cep} onChange={set('cep')} onBlur={buscarCep} style={inp} />
+          <label style={{ fontSize: 11, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 6 }}>Nascimento<input type="date" value={novo.nascimento} onChange={set('nascimento')} style={{ ...inp, flex: 1 }} /></label>
         </div>
+        <div style={{ fontSize: 11, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 4 }}>Endereço para nota e entrega (pode completar depois)</div>
+        <input placeholder="CEP" value={novo.cep} onChange={set('cep')} onBlur={buscarCep} style={inp} />
         {(novo.cep.replace(/\D/g, '').length === 8 || novo.logradouro) && <>
           <div style={{ display: 'grid', gridTemplateColumns: '3fr 1fr', gap: 8 }}>
             <input placeholder="Rua" value={novo.logradouro} onChange={set('logradouro')} style={inp} />
