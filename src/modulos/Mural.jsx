@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import { AGENDAS } from './CentralTarefas.jsx';
 import PortaoFinanceira, { finLiberada, travarFinanceira } from './PortaoFinanceira.jsx';
-import { Card, BtnPrimary, BtnSecondary, BtnDanger, Aviso, Drawer, Campo, erroDeSchema } from './ui.jsx';
+import { Card, BtnPrimary, BtnSecondary, BtnDanger, Aviso, Drawer, Campo, ClienteRapido, erroDeSchema } from './ui.jsx';
+import { depsDe, respsDe, ehNota, euColaboradora, tarefaMinha, linhaAtribuicao, salvarComAtribuicao } from '../lib/atribuicao.js';
 
-// Mural de notas e tarefas (mesma tabela "tarefas", então tudo aparece na Agenda no dia do prazo).
-// Quatro visões: post-it, lista, prioridade e setores. A cor vem do andamento.
+// Tarefas: ações feitas por colaboradoras e/ou departamentos, sozinhas ou em conjunto.
+// As notas (lembretes pessoais) ficam na aba Notas. Quatro visões: post-it, lista, prioridade e setores.
+// Cada login ligado a uma colaboradora (Cadastros) abre direto em "Minhas tarefas".
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const emDias = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
@@ -26,18 +28,24 @@ const quando = (t) => {
   return dia + (t.hora ? ' · ' + t.hora.slice(0, 5) : '');
 };
 const ordem = (a, b) => `${a.prazo || '9999'} ${a.hora || '99'}`.localeCompare(`${b.prazo || '9999'} ${b.hora || '99'}`);
-const setorDe = (t) => AGENDAS[t.departamento] ? t.departamento : 'adm';
+const setoresDe = (t) => { const d = depsDe(t).filter(k => AGENDAS[k]); return d.length ? d : ['adm']; };
+const privada = (t) => setoresDe(t).every(k => AGENDAS[k]?.privada);
 const PRIORIDADES = [['alta', 'Prioridade alta'], ['normal', 'Prioridade normal'], ['baixa', 'Prioridade baixa']];
 const prioDe = (t) => ['alta', 'baixa'].includes(t.prioridade) ? t.prioridade : 'normal';
 const VISOES = [['postit', 'Post-it'], ['lista', 'Lista'], ['prioridade', 'Prioridade'], ['setores', 'Setores']];
 const lerVisao = () => { try { const v = localStorage.getItem('mural_visao'); return VISOES.some(([k]) => k === v) ? v : 'postit'; } catch { return 'postit'; } };
 const sel = { padding: '7px 10px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 13, fontFamily: 'inherit', background: '#fff' };
 
+const chip = (ativo, cor = '#111') => ({ padding: '5px 11px', borderRadius: 16, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit', border: `1px solid ${ativo ? cor : '#d1d5db'}`, background: ativo ? cor : '#fff', color: ativo ? '#fff' : '#374151', fontWeight: ativo ? 700 : 500 });
+const alternar = (lista, v) => lista.includes(v) ? lista.filter(x => x !== v) : [...lista, v];
+
 export default function Mural({ tarefas = [], colaboradores = [], clientes = [], onRecarregar, onNavegar, email = '' }) {
+  const eu = euColaboradora(colaboradores, email);
   const [visao, setVisao] = useState(lerVisao);
   const [periodo, setPeriodo] = useState('abertas');
   const [setor, setSetor] = useState('');
-  const [colab, setColab] = useState('');
+  const [colab, setColab] = useState(eu ? '__minhas' : '');
+  const [aviso, setAviso] = useState('');
   const [form, setForm] = useState(null);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -45,23 +53,28 @@ export default function Mural({ tarefas = [], colaboradores = [], clientes = [],
   const [liberada, setLiberada] = useState(finLiberada());
   const [pedirSenha, setPedirSenha] = useState(false);
   const setores = Object.entries(AGENDAS).filter(([, a]) => !a.privada || liberada);
-  // notas são pessoais: cada login vê as suas (antigas sem autor continuam para todos)
-  const permitidas = tarefas.filter(t => (liberada || !AGENDAS[setorDe(t)]?.privada) && (t.tipo !== 'nota' || !t.autor || !email || t.autor === email));
-  const nomes = [...new Set([...colaboradores.filter(c => c.ativo !== false).map(c => c.nome), ...permitidas.map(t => t.responsavel).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
+  // Só tarefas: as notas têm aba própria.
+  const permitidas = tarefas.filter(t => !ehNota(t) && (liberada || !privada(t)));
+  const nomes = [...new Set([...colaboradores.filter(c => c.ativo !== false).map(c => c.nome), ...permitidas.flatMap(respsDe)].filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const lista = permitidas
     .filter(t => periodo === 'feitas' ? t.status === 'concluida' : (t.status !== 'concluida' || feitaHoje(t)) && (periodo !== 'hoje' || feitaHoje(t) || (t.prazo && t.prazo <= emDias(0))))
-    .filter(t => !setor || setorDe(t) === setor)
-    .filter(t => !colab || (colab === '__sem' ? !t.responsavel : t.responsavel === colab))
+    .filter(t => !setor || setoresDe(t).includes(setor))
+    .filter(t => !colab || (colab === '__minhas' ? tarefaMinha(t, eu) : colab === '__sem' ? respsDe(t).length === 0 : respsDe(t).includes(colab)))
     .sort(ordem);
 
   const trocarVisao = (v) => { setVisao(v); try { localStorage.setItem('mural_visao', v); } catch { /* só não lembra a escolha */ } };
   const mudar = (k) => (v) => setForm(f => ({ ...f, [k]: v }));
-  const nova = () => { setErro(''); setForm({ id: null, titulo: '', descricao: '', data_fazer: '', prazo: emDias(0), hora: '', departamento: setor || 'adm', responsavel: colab === '__sem' ? '' : colab, prioridade: 'normal' }); };
-  const abrir = (t) => { setErro(''); setForm({ id: t.id, titulo: t.titulo || '', descricao: t.descricao || '', data_fazer: t.data_fazer || '', prazo: t.prazo || '', hora: (t.hora || '').slice(0, 5), horaAntes: t.hora, departamento: setorDe(t), responsavel: t.responsavel || '', prioridade: prioDe(t) }); };
+  const nova = () => {
+    setErro(''); setAviso('');
+    const resp = colab && !colab.startsWith('__') ? [colab] : colab === '__minhas' && eu ? [eu.nome] : [];
+    setForm({ id: null, titulo: '', descricao: '', data_fazer: '', prazo: emDias(0), hora: '', hora_fim: '', bloqueia_agenda: false, cliente_id: '', departamentos: [setor || (resp.length && eu?.departamento) || 'adm'], responsaveis: resp, prioridade: 'normal' });
+  };
+  const abrir = (t) => { setErro(''); setAviso(''); setForm({ id: t.id, titulo: t.titulo || '', descricao: t.descricao || '', data_fazer: t.data_fazer || '', prazo: t.prazo || '', hora: (t.hora || '').slice(0, 5), horaAntes: t.hora, hora_fim: (t.hora_fim || '').slice(0, 5), bloqueia_agenda: !!t.bloqueia_agenda, cliente_id: t.cliente_id || '', departamentos: setoresDe(t), responsaveis: respsDe(t), prioridade: prioDe(t) }); };
 
   async function executar(consulta) {
     setOcupado(true); setErro('');
-    const { error } = await consulta;
+    const { error, semListas } = await consulta;
+    if (semListas) setAviso('Tarefa salva. Para guardar várias pessoas/departamentos na mesma tarefa, falta aplicar a migração 20261211180000 no Supabase; por enquanto ficou só o primeiro de cada.');
     if (error) { setErro(erroDeSchema(error) ? 'Falta aplicar a atualização do banco (campo de hora). ' + error.message : 'Não consegui salvar: ' + error.message); setOcupado(false); return false; }
     await onRecarregar(); setOcupado(false); return true;
   }
@@ -69,9 +82,13 @@ export default function Mural({ tarefas = [], colaboradores = [], clientes = [],
     if (!form.titulo.trim()) { setErro('Escreva o tema.'); return; }
     if (form.hora && !form.prazo) { setErro('Escolha a data para usar a hora.'); return; }
     if (form.data_fazer && form.prazo && form.prazo < form.data_fazer) { setErro('O prazo não pode ser antes da data de começar.'); return; }
-    const linha = { data_fazer: form.data_fazer || null, titulo: form.titulo.trim(), descricao: form.descricao.trim() || null, prazo: form.prazo || null, departamento: form.departamento || 'adm', responsavel: form.responsavel || null, prioridade: form.prioridade };
+    if (!form.departamentos.length && !form.responsaveis.length) { setErro('Escolha ao menos um departamento ou uma pessoa.'); return; }
+    if (form.bloqueia_agenda && !form.hora) { setErro('Para bloquear a agenda, informe a hora de início.'); return; }
+    const linha = { data_fazer: form.data_fazer || null, titulo: form.titulo.trim(), descricao: form.descricao.trim() || null, prazo: form.prazo || null, prioridade: form.prioridade,
+      cliente_id: form.cliente_id || null, hora_fim: form.hora ? (form.hora_fim || null) : null, bloqueia_agenda: !!form.bloqueia_agenda && !!form.hora,
+      ...linhaAtribuicao(form.departamentos.length ? form.departamentos : [colaboradores.find(c => c.nome === form.responsaveis[0])?.departamento || 'adm'], form.responsaveis) };
     if (form.hora || form.horaAntes) linha.hora = form.hora || null;
-    const ok = await executar(form.id ? supabase.from('tarefas').update(linha).eq('id', form.id) : supabase.from('tarefas').insert({ ...linha, status: 'pendente', origem: 'mural', tipo: 'tarefa', autor: email || null }));
+    const ok = await executar(salvarComAtribuicao(l => form.id ? supabase.from('tarefas').update(l).eq('id', form.id) : supabase.from('tarefas').insert({ ...l, status: 'pendente', origem: 'mural', tipo: 'tarefa', autor: email || null }), linha));
     if (ok) setForm(null);
   }
   const status = (t, st) => executar(supabase.from('tarefas').update({ status: st, concluida_em: st === 'concluida' ? new Date().toISOString() : null }).eq('id', t.id));
@@ -90,7 +107,7 @@ export default function Mural({ tarefas = [], colaboradores = [], clientes = [],
       })}
     </div>
   );
-  const quem = (t) => [AGENDAS[setorDe(t)]?.curto || AGENDAS[setorDe(t)]?.label, t.responsavel].filter(Boolean).join(' · ');
+  const quem = (t) => [setoresDe(t).map(k => AGENDAS[k]?.curto || AGENDAS[k]?.label).join(' + '), respsDe(t).join(', ')].filter(Boolean).join(' · ');
   const titulo = (t) => <button type="button" onClick={e => { e.stopPropagation(); abrir(t); }} style={{ border: 'none', background: 'none', padding: 0, textAlign: 'left', fontWeight: 700, fontSize: 14, fontFamily: 'inherit', cursor: 'pointer', color: '#111', overflowWrap: 'anywhere', textDecoration: t.status === 'concluida' ? 'line-through' : 'none' }}>{t.titulo}</button>;
 
   const postit = (t) => {
@@ -150,10 +167,12 @@ export default function Mural({ tarefas = [], colaboradores = [], clientes = [],
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <h1 style={{ fontSize: 24, fontWeight: 700 }}>Notas e Tarefas</h1>
-        <BtnPrimary onClick={nova}>+ Nova nota/tarefa</BtnPrimary>
+        <h1 style={{ fontSize: 24, fontWeight: 700 }}>Tarefas</h1>
+        <BtnPrimary onClick={nova}>+ Nova tarefa</BtnPrimary>
       </div>
-      <p style={{ color: '#6b7280', margin: '4px 0 14px', fontSize: 13 }}>Vermelho = a fazer · Amarelo = fazendo · Verde = feito. Tudo com data aparece na Agenda.</p>
+      <p style={{ color: '#6b7280', margin: '4px 0 14px', fontSize: 13 }}>Ações para uma ou várias pessoas e departamentos. Vermelho = a fazer · Amarelo = fazendo · Verde = feito.{eu ? ` Você entrou como ${eu.nome}.` : ''}</p>
+      {!eu && email && <Aviso tipo="info">Este login ainda não está ligado a uma colaboradora. Em Ajustes &gt; Usuários e departamentos, preencha o e-mail de acesso de cada pessoa para ela ver "Minhas tarefas".</Aviso>}
+      {aviso && !form && <Aviso tipo="ok">{aviso}</Aviso>}
       {erro && !form && <Aviso tipo="erro">{erro}</Aviso>}
       <div role="group" aria-label="Visão" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
         {VISOES.map(([k, l]) => <button key={k} type="button" aria-pressed={visao === k} onClick={() => trocarVisao(k)} style={aba(visao === k)}>{l}</button>)}
@@ -161,7 +180,7 @@ export default function Mural({ tarefas = [], colaboradores = [], clientes = [],
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
         <select aria-label="Mostrar" value={periodo} onChange={e => setPeriodo(e.target.value)} style={sel}><option value="abertas">Em aberto e feitas hoje</option><option value="hoje">Hoje e atrasadas</option><option value="feitas">Concluídas</option></select>
         <select aria-label="Filtrar por setor" value={setor} onChange={e => setSetor(e.target.value)} style={sel}><option value="">Todos os setores</option>{setores.map(([k, a]) => <option key={k} value={k}>{a.label}</option>)}</select>
-        <select aria-label="Filtrar por colaborador" value={colab} onChange={e => setColab(e.target.value)} style={sel}><option value="">Todos os colaboradores</option>{nomes.map(n => <option key={n} value={n}>{n}</option>)}<option value="__sem">Sem colaborador</option></select>
+        <select aria-label="Filtrar por colaborador" value={colab} onChange={e => setColab(e.target.value)} style={sel}><option value="">Todas as pessoas</option>{eu && <option value="__minhas">Minhas tarefas</option>}{nomes.map(n => <option key={n} value={n}>{n}</option>)}<option value="__sem">Sem colaborador</option></select>
         <span style={{ flex: 1 }} />
         {onNavegar && <BtnSecondary small onClick={() => onNavegar('cadastros')}>Gerenciar setores</BtnSecondary>}
         {liberada
@@ -175,20 +194,32 @@ export default function Mural({ tarefas = [], colaboradores = [], clientes = [],
         : visao === 'postit' ? grade(lista)
         : visao === 'lista' ? blocosLista()
         : visao === 'prioridade' ? colunas(PRIORIDADES.map(([k, l]) => [k, l, '#374151', lista.filter(t => prioDe(t) === k)]))
-        : colunas(setores.map(([k, a]) => [k, a.label, a.cor, lista.filter(t => setorDe(t) === k)]).filter(g => g[3].length))}
+        : colunas(setores.map(([k, a]) => [k, a.label, a.cor, lista.filter(t => setoresDe(t).includes(k))]).filter(g => g[3].length))}
 
-      <Drawer open={!!form} onClose={() => setForm(null)} title={form?.id ? 'Editar nota/tarefa' : 'Nova nota/tarefa'}>
+      <Drawer open={!!form} onClose={() => setForm(null)} title={form?.id ? 'Editar tarefa' : 'Nova tarefa'}>
         {form && <div>
           {erro && <Aviso tipo="erro">{erro}</Aviso>}
-          <Campo label="Tema *" value={form.titulo} onChange={mudar('titulo')} />
+          <Campo label="O que fazer *" value={form.titulo} onChange={mudar('titulo')} />
           <Campo label="Descrição / obs" type="textarea" rows={5} value={form.descricao} onChange={mudar('descricao')} />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <Campo label="Data / prazo" type="date" value={form.prazo} onChange={mudar('prazo')} />
             <Campo label="Hora (opcional)" type="time" value={form.hora} onChange={mudar('hora')} />
           </div>
+          {form.hora && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, alignItems: 'center' }}>
+            <Campo label="Até (opcional)" type="time" value={form.hora_fim} onChange={mudar('hora_fim')} />
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, cursor: 'pointer' }}><input type="checkbox" checked={form.bloqueia_agenda} onChange={e => mudar('bloqueia_agenda')(e.target.checked)} /> Bloquear esse horário na Agenda</label>
+          </div>}
           <Campo label="Começar em (opcional)" type="date" value={form.data_fazer} onChange={mudar('data_fazer')} />
-          <Campo label="Setor" value={form.departamento} onChange={mudar('departamento')} options={setores.map(([value, a]) => ({ value, label: a.label }))} />
-          <Campo label="Colaborador" value={form.responsavel} onChange={mudar('responsavel')} options={nomes.map(n => ({ value: n, label: n }))} ajuda={nomes.length ? '' : 'Nenhum colaborador cadastrado. Cadastre em 2 · Cadastro.'} />
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Departamentos (um ou vários)</div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{setores.map(([k, a]) => <button key={k} type="button" aria-pressed={form.departamentos.includes(k)} onClick={() => mudar('departamentos')(alternar(form.departamentos, k))} style={chip(form.departamentos.includes(k), a.cor)}>{a.curto || a.label}</button>)}</div>
+          </div>
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Quem vai fazer (uma ou várias pessoas)</div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{nomes.map(n => <button key={n} type="button" aria-pressed={form.responsaveis.includes(n)} onClick={() => mudar('responsaveis')(alternar(form.responsaveis, n))} style={chip(form.responsaveis.includes(n))}>{n}</button>)}</div>
+            <div style={{ fontSize: 12, color: '#6b7280', marginTop: 6 }}>{nomes.length ? 'Sem pessoa marcada, a tarefa fica para todo o departamento. Cada pessoa vê as dela em "Minhas tarefas".' : 'Nenhuma colaboradora cadastrada. Cadastre em Ajustes > Usuários e departamentos.'}</div>
+          </div>
+          <ClienteRapido label="Cliente (opcional)" clientes={clientes} value={form.cliente_id} onChange={mudar('cliente_id')} onRecarregar={onRecarregar} origem="agenda" />
           <Campo label="Prioridade" value={form.prioridade} onChange={mudar('prioridade')} options={[{ value: 'alta', label: 'Alta' }, { value: 'normal', label: 'Normal' }, { value: 'baixa', label: 'Baixa' }]} />
           <div style={{ display: 'flex', gap: 10 }}>
             <BtnPrimary onClick={salvar} disabled={ocupado}>{ocupado ? 'Salvando...' : 'Salvar'}</BtnPrimary>

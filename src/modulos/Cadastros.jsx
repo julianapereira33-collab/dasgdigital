@@ -5,14 +5,14 @@ import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Aviso, erroDe
 // Cadastros de apoio: departamentos (agendas de tarefas) e colaboradores (quem executa as etapas da OS).
 const slug = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30);
 const inp = { padding: '7px 9px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 13, fontFamily: 'inherit' };
-const msg = (e) => erroDeSchema(e) ? 'Falta aplicar a migração 20261111000007 no Supabase. ' + e.message : e.message;
+const msg = (e) => erroDeSchema(e) ? 'Falta aplicar a migração 20261111000007 (ou a 20261211180000, para o e-mail de acesso) no Supabase. ' + e.message : e.message;
 
 export default function Cadastros({ departamentos, colaboradores, onRecarregar }) {
   const [aba, setAba] = useState('colaboradores');
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [dep, setDep] = useState({ nome: '', cor: '#6b7280' });
-  const [col, setCol] = useState({ nome: '', departamento: '', funcao: '', telefone: '', valor_hora: '' });
+  const [col, setCol] = useState({ nome: '', departamento: '', funcao: '', telefone: '', valor_hora: '', email: '' });
   const [edit, setEdit] = useState({}); // alterações pendentes por id
 
   const ok = async (p, texto) => { const { error } = await p; if (error) { setErro(msg(error)); return false; } setErro(''); setAviso(texto); await onRecarregar(); return true; };
@@ -33,12 +33,12 @@ export default function Cadastros({ departamentos, colaboradores, onRecarregar }
   async function novoCol() {
     if (!col.nome.trim()) return;
     const v = Number(String(col.valor_hora).replace(',', '.')) || null;
-    if (await ok(supabase.from('colaboradores').insert({ nome: col.nome.trim(), departamento: col.departamento || null, funcao: col.funcao || null, telefone: col.telefone || null, valor_hora: v }), 'Colaborador cadastrado. Já aparece como sugestão em "Quem vai executar" na OS.')) setCol({ nome: '', departamento: '', funcao: '', telefone: '', valor_hora: '' });
+    if (await ok(supabase.from('colaboradores').insert({ nome: col.nome.trim(), departamento: col.departamento || null, funcao: col.funcao || null, telefone: col.telefone || null, valor_hora: v, ...(col.email.trim() ? { email: col.email.trim().toLowerCase() } : {}) }), 'Colaborador cadastrado. Já aparece como sugestão em "Quem vai executar" na OS.')) setCol({ nome: '', departamento: '', funcao: '', telefone: '', valor_hora: '', email: '' });
   }
   async function salvarCol(c) {
     const e = edit[c.id]; if (!e) return;
     const v = e.valor_hora !== undefined ? (Number(String(e.valor_hora).replace(',', '.')) || null) : c.valor_hora;
-    if (await ok(supabase.from('colaboradores').update({ nome: e.nome ?? c.nome, departamento: (e.departamento ?? c.departamento) || null, funcao: e.funcao ?? c.funcao, telefone: e.telefone ?? c.telefone, valor_hora: v, ativo: e.ativo ?? c.ativo }).eq('id', c.id), 'Colaborador salvo.')) setEdit(x => { const n = { ...x }; delete n[c.id]; return n; });
+    if (await ok(supabase.from('colaboradores').update({ nome: e.nome ?? c.nome, departamento: (e.departamento ?? c.departamento) || null, funcao: e.funcao ?? c.funcao, telefone: e.telefone ?? c.telefone, valor_hora: v, ativo: e.ativo ?? c.ativo, ...(e.email !== undefined ? { email: e.email.trim().toLowerCase() || null } : {}) }).eq('id', c.id), 'Colaborador salvo.')) setEdit(x => { const n = { ...x }; delete n[c.id]; return n; });
   }
   async function excluirCol(c) { if (window.confirm(`Excluir ${c.nome}? Os lançamentos de tempo já feitos continuam com o nome.`)) await ok(supabase.from('colaboradores').delete().eq('id', c.id), 'Colaborador excluído.'); }
 
@@ -57,6 +57,7 @@ export default function Cadastros({ departamentos, colaboradores, onRecarregar }
               <select value={col.departamento} onChange={e => setCol(c => ({ ...c, departamento: e.target.value }))} style={inp}><option value="">Departamento...</option>{depOpts.map(d => <option key={d.chave} value={d.chave}>{d.nome}</option>)}</select>
               <input placeholder="Função (costureira, modelista...)" value={col.funcao} onChange={e => setCol(c => ({ ...c, funcao: e.target.value }))} style={inp} />
               <input placeholder="Telefone" value={col.telefone} onChange={e => setCol(c => ({ ...c, telefone: e.target.value }))} style={{ ...inp, width: 130 }} />
+              <input type="email" placeholder="E-mail de acesso (login)" title="Com o e-mail do login, a pessoa vê as tarefas dela em Agenda > Tarefas" value={col.email} onChange={e => setCol(c => ({ ...c, email: e.target.value }))} style={{ ...inp, width: 200 }} />
               <input placeholder="Valor/hora" value={col.valor_hora} onChange={e => setCol(c => ({ ...c, valor_hora: e.target.value }))} style={{ ...inp, width: 90 }} />
               <BtnPrimary onClick={novoCol} disabled={!col.nome.trim()}>Cadastrar</BtnPrimary>
             </div></Card>
@@ -68,6 +69,7 @@ export default function Cadastros({ departamentos, colaboradores, onRecarregar }
                 <select value={val(c, 'departamento')} onChange={e => patch(c.id, { departamento: e.target.value })} style={inp}><option value="">Sem departamento</option>{depOpts.map(d => <option key={d.chave} value={d.chave}>{d.nome}</option>)}</select>
                 <input placeholder="Função" value={val(c, 'funcao')} onChange={e => patch(c.id, { funcao: e.target.value })} style={{ ...inp, width: 150 }} />
                 <input placeholder="Telefone" value={val(c, 'telefone')} onChange={e => patch(c.id, { telefone: e.target.value })} style={{ ...inp, width: 125 }} />
+                <input type="email" placeholder="E-mail de acesso (login)" title="Com o e-mail do login, a pessoa vê as tarefas dela em Agenda > Tarefas" value={val(c, 'email')} onChange={e => patch(c.id, { email: e.target.value })} style={{ ...inp, width: 190 }} />
                 <input placeholder="Valor/hora" value={val(c, 'valor_hora')} onChange={e => patch(c.id, { valor_hora: e.target.value })} style={{ ...inp, width: 85 }} />
                 <label style={{ fontSize: 12 }}><input type="checkbox" checked={val(c, 'ativo') !== false} onChange={e => patch(c.id, { ativo: e.target.checked })} /> ativo</label>
                 {edit[c.id] && <BtnPrimary small onClick={() => salvarCol(c)}>Salvar</BtnPrimary>}
