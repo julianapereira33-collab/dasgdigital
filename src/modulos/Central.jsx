@@ -3,7 +3,6 @@ import { supabase } from '../lib/supabaseClient.js';
 import { enviarWhatsApp, whatsappConfigurado } from '../lib/whatsapp.js';
 import { enviarMeta, metaConfigurado } from '../lib/meta.js';
 import { converterLead } from '../lib/api.js';
-import { TarefasPorAgenda } from './CentralTarefas.jsx';
 import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Drawer, Campo, Aviso, fmtDate, erroDeSchema } from './ui.jsx';
 
 const digitos = (t) => String(t || '').replace(/\D/g, '');
@@ -36,7 +35,7 @@ const COMO_CONECTAR = {
 };
 
 export default function Central({ conversas, leads, agenda, tarefas, clientes, os, quizEnvios = [], servicos, respostas, conhecimento, canais, promptPrincipal, bancoPendente, onRecarregar, onNavegar, abaInicial, onAbriu }) {
-  const [aba, setAba] = useState(abaInicial || 'painel');
+  const [aba, setAba] = useState(abaInicial && abaInicial !== 'painel' ? abaInicial : 'conversas');
   useEffect(() => { onAbriu?.(); }, []);
   const [canalSel, setCanalSel] = useState('todos');
   const [convSel, setConvSel] = useState(null);
@@ -228,85 +227,21 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
     await onRecarregar(); setCanalForm(p => ({ ...p, [id]: undefined })); setAviso('Canal salvo.');
   }
 
-  // ───── painel ─────
-  const hoje = new Date();
-  const eventosHoje = agenda.filter(a => a.data_hora && new Date(a.data_hora).toDateString() === hoje.toDateString() && a.status !== 'cancelado').sort((a, b) => new Date(a.data_hora) - new Date(b.data_hora));
-  const pendentes = tarefas.filter(t => t.status !== 'concluida');
-  const atrasadas = pendentes.filter(t => t.prazo && new Date(t.prazo + 'T23:59:59') < hoje);
-  const leadsNovos = leads.filter(l => (l.status || 'novo') === 'novo');
-  const aguardandoConfirmacao = agenda.filter(a => a.status === 'aguardando_confirmacao');
-  const quizAguardando = quizEnvios.filter(q => q.status === 'enviado');
-  const nomeCli = (id) => clientes.find(c => c.id === id)?.nome;
-  const atalhosCard = (n, label, cor, onClick) => (
-    <Card onClick={onClick} style={{ borderLeft: `4px solid ${cor}`, cursor: onClick ? 'pointer' : 'default', padding: 16 }}>
-      <div style={{ fontSize: 26, fontWeight: 700, color: cor }}>{n}</div>
-      <div style={{ color: '#6b7280', fontSize: 13 }}>{label}</div>
-    </Card>
-  );
-  const lista = (itens, vazio) => itens.length ? itens : <div style={{ color: '#9ca3af', fontSize: 13 }}>{vazio}</div>;
 
   return (
     <div>
       <div style={{ marginBottom: 20 }}>
         <h1 style={{ fontSize: 24, fontWeight: 700, color: '#111' }}>Central de Atendimento</h1>
-        <p style={{ color: '#6b7280', marginTop: 4 }}>Conversas, leads, agenda e tudo que a Júlia precisa saber</p>
+        <p style={{ color: '#6b7280', marginTop: 4 }}>Conversas, canais e tudo que a Júlia precisa saber. Agenda, notas e tarefas ficam no menu Agenda; o resumo do dia, no Painel.</p>
       </div>
       {bancoPendente && <Aviso tipo="atencao"><b>Falta uma etapa no banco:</b> aplique o arquivo <code>supabase/migrations/20261102000000_central_agenda_clientes_quiz.sql</code> no Supabase para liberar canais, respostas automáticas, base da Júlia, tarefas e o quiz. Enquanto isso essas telas ficam vazias.</Aviso>}
       {aviso && <Aviso tipo="ok">{aviso}</Aviso>}
       {erro && <Aviso tipo="erro">{erro} <button onClick={() => setErro('')} style={{ marginLeft: 8, border: 'none', background: 'none', cursor: 'pointer', color: 'inherit', textDecoration: 'underline' }}>fechar</button></Aviso>}
 
       <TabBar active={aba} onChange={setAba} tabs={[
-        { id: 'painel', label: 'Painel' }, { id: 'conversas', label: 'Conversas', count: naoLidasTotal },
+        { id: 'conversas', label: 'Conversas', count: naoLidasTotal },
         { id: 'canais', label: 'Canais' }, { id: 'respostas', label: 'Respostas automáticas' }, { id: 'base', label: 'Base da Júlia' },
       ]} />
-
-      {/* ═════ PAINEL ═════ */}
-      {aba === 'painel' && (
-        <div>
-          <TarefasPorAgenda tarefas={tarefas} onAbrir={() => onNavegar?.('agenda')} />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14, marginBottom: 24 }}>
-            {atalhosCard(conversas.filter(c => funilDe(c).aguardaHumano).length, 'Aguardando humano', '#dc2626', () => { setAba('conversas'); setFiltro('humano'); })}
-            {atalhosCard(naoLidasTotal, 'Conversas aguardando você', '#f59e0b', () => { setAba('conversas'); setFiltro('sem_resposta'); })}
-            {atalhosCard(eventosHoje.length, 'Compromissos hoje', '#c4a45a', () => onNavegar?.('agenda'))}
-            {atalhosCard(aguardandoConfirmacao.length, 'Aguardando confirmação', '#3b82f6', () => onNavegar?.('agenda'))}
-            {atalhosCard(pendentes.length, `Tarefas pendentes${atrasadas.length ? ` (${atrasadas.length} atrasadas)` : ''}`, atrasadas.length ? '#ef4444' : '#16a34a', () => onNavegar?.('agenda'))}
-            {atalhosCard(quizAguardando.length, 'Quiz enviado sem resposta', '#8b5cf6', () => onNavegar?.('consultoria'))}
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
-            <Card>
-              <h3 style={{ fontSize: 15, marginBottom: 12 }}>Conversas aguardando você</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {lista(conversas.filter(c => c.nao_lidas > 0).slice(0, 6).map(c => (
-                  <div key={c.id} onClick={() => { setCanalSel(c.canal || 'whatsapp'); setAba('conversas'); setConvSel(c); }} style={{ cursor: 'pointer', padding: '8px 10px', background: '#fef9f0', borderRadius: 6 }}>
-                    <div style={{ fontWeight: 600, fontSize: 13 }}>{c.nome} <span style={{ color: '#9ca3af', fontWeight: 400 }}>· {c.ultima_em ? dataCurta(c.ultima_em) + ' ' + hora(c.ultima_em) : c.tempo}</span></div>
-                    <div style={{ fontSize: 12, color: '#6b7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.ultima_msg}</div>
-                  </div>
-                )), 'Tudo respondido.')}
-              </div>
-            </Card>
-            <Card>
-              <h3 style={{ fontSize: 15, marginBottom: 12 }}>Agenda de hoje</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {lista(eventosHoje.map(a => (
-                  <div key={a.id} style={{ padding: '8px 10px', background: '#f9fafb', borderRadius: 6, fontSize: 13 }}>
-                    <b>{hora(a.data_hora)}</b> · {nomeCli(a.cliente_id) || a.titulo || a.tipo} <Badge label={a.status === 'confirmado' ? 'Confirmado' : a.status === 'aguardando_confirmacao' ? 'Aguardando' : 'Agendado'} color={a.status === 'confirmado' ? '#22c55e' : '#f59e0b'} />
-                  </div>
-                )), 'Nada agendado para hoje.')}
-              </div>
-            </Card>
-            <Card>
-              <h3 style={{ fontSize: 15, marginBottom: 12 }}>Tarefas para cuidar</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {lista([...atrasadas, ...pendentes.filter(t => !atrasadas.includes(t))].slice(0, 6).map(t => (
-                  <div key={t.id} style={{ padding: '8px 10px', background: atrasadas.includes(t) ? '#fef2f2' : '#f9fafb', borderRadius: 6, fontSize: 13 }}>
-                    {t.titulo} <span style={{ color: atrasadas.includes(t) ? '#dc2626' : '#9ca3af' }}>· {fmtDate(t.prazo)}</span>
-                  </div>
-                )), 'Nenhuma tarefa pendente.')}
-              </div>
-            </Card>
-          </div>
-        </div>
-      )}
 
       {/* ═════ CONVERSAS ═════ */}
       {aba === 'conversas' && (

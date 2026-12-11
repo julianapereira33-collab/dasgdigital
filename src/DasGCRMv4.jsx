@@ -16,6 +16,8 @@ import PedidosVenda from './modulos/PedidosVenda.jsx';
 import Processos from './modulos/Processos.jsx';
 import CriacaoOS from './modulos/Criacao.jsx';
 import Mural from './modulos/Mural.jsx';
+import Notas from './modulos/Notas.jsx';
+import AgendaPainel from './modulos/AgendaPainel.jsx';
 import MenuTopo from './modulos/MenuTopo.jsx';
 import Hoje from './modulos/Hoje.jsx';
 import Atendimentos from './modulos/Atendimentos.jsx';
@@ -35,6 +37,7 @@ import CadastroProduto from './modulos/CadastroProduto.jsx';
 import SiteLoja from './modulos/SiteLoja.jsx';
 import Central from './modulos/Central.jsx';
 import Infoprodutos from './modulos/Infoprodutos.jsx';
+import Escola from './modulos/Escola.jsx';
 import AgendaTarefas, { DEPARTAMENTOS as DEPARTAMENTOS_AGENDA } from './modulos/AgendaTarefas.jsx';
 import Clientes from './modulos/Clientes.jsx';
 import Consultoria from './modulos/Consultoria.jsx';
@@ -1016,10 +1019,20 @@ export default function DasGCRM() {
   // Recarrega tudo que as telas de Central/Clientes/Agenda/Consultoria usam. Os módulos chamam isto
   // depois de cada gravação. Se a migração 20261102000000 ainda não foi aplicada, as tabelas novas
   // devolvem erro -> bancoPendente liga o aviso na Central em vez de quebrar a tela.
+  // O Supabase devolve no máximo 1.000 linhas por consulta: busca as clientes em páginas para nenhuma ficar de fora da busca.
+  const todasClientes = async () => {
+    const todas = [];
+    for (let de = 0; ; de += 1000) {
+      const r = await supabase.from('clientes').select('*').order('created_at', { ascending: false }).order('id').range(de, de + 999);
+      if (r.error) return { data: todas.length ? todas : null, error: r.error };
+      todas.push(...(r.data || []));
+      if (!r.data || r.data.length < 1000) return { data: todas, error: null };
+    }
+  };
   const recarregar = async () => {
     const [rLeads, rClientes, rOs, rAgenda, rProvas, rTarefas, rResp, rBase, rCanais, rPrompt, rQuiz, rDeps, rCols] = await Promise.all([
       supabase.from('leads').select('*').order('created_at', { ascending: false }),
-      supabase.from('clientes').select('*').order('created_at', { ascending: false }),
+      todasClientes(),
       supabase.from('ordens_servico').select('*').order('created_at', { ascending: false }),
       supabase.from('agenda').select('*').order('data_hora', { ascending: true }),
       supabase.from('provas').select('*').order('data_agendada', { ascending: true }),
@@ -1237,11 +1250,14 @@ export default function DasGCRM() {
     { id: 'esteiras', label: 'Esteiras' },
     { id: 'central', label: 'Conversas', dot: conversas.filter(c => c.nao_lidas > 0).length },
     { id: 'dashboard', label: 'Mapa geral' },
-    { id: 'agenda', label: 'Agenda (notas, tarefas e eventos)' },
+    { id: 'agenda_dia', label: 'Painel dos departamentos' },
+    { id: 'agenda', label: 'Agenda' },
+    { id: 'lembretes', label: 'Notas' },
     { id: 'fluxo', label: 'Fluxo de Atendimento' },
     { id: 'atendimento', label: 'Questionários', dot: quizEnvios.filter(q => q.status === 'respondido' && Date.now() - new Date(q.respondido_em).getTime() < 3 * 86400000).length },
     { id: 'clientes', label: 'Clientes' },
     { id: 'infoprodutos', label: 'Digitais (Cakto)' },
+    { id: 'escola', label: 'Escola (cursos e matrículas)' },
     { id: 'cadastros', label: 'Usuários e departamentos' },
     { id: 'logins', label: 'Logins e senha' },
     { id: 'integracoes', label: 'Integrações' },
@@ -1265,17 +1281,20 @@ export default function DasGCRM() {
     { id: 'servicos', label: 'Serviços' },
     { id: 'site', label: 'Site e Loja' },
     { id: 'produtos', label: 'Produtos', dot: produtos.filter(p => (p.status_geral || 'em_aprovacao') === 'em_aprovacao').length },
-    { id: 'notas', label: 'Tarefas', dot: tarefas.filter(t => t.departamento !== 'financeira' && t.status !== 'concluida' && t.prazo && t.prazo <= new Date().toLocaleDateString('sv-SE')).length },
+    { id: 'notas', label: 'Tarefas', dot: tarefas.filter(t => t.tipo !== 'nota' && t.origem !== 'nota' && t.departamento !== 'financeira' && t.status !== 'concluida' && t.prazo && t.prazo <= new Date().toLocaleDateString('sv-SE')).length },
   ];
   // Menu enxuto (plano 05/12/2026): 7 itens em texto + Cadastros e Ajustes no canto.
   // Fora do menu, mas ainda no código: Fluxo de Atendimento, Processos, Central de Marketing e Feedback.
   const GRUPOS = [
     { titulo: 'Painel', ids: ['hoje'] },
-    { titulo: 'Central de atendimento', ids: ['central', 'agenda', 'links'] },
+    // 11/12/2026: Agenda, Notas e Tarefas saíram da Central de atendimento e ganharam menu próprio.
+    { titulo: 'Central de atendimento', ids: ['central', 'links'] },
+    { titulo: 'Agenda', ids: ['agenda_dia', 'agenda', 'lembretes', 'notas'] },
     { titulo: 'Atendimentos', ids: ['atendimentos'] },
     { titulo: 'Clientes', ids: ['clientes'] },
     { titulo: 'Vendas', ids: ['orcamentos', 'pedidosvenda', 'infoprodutos', 'vouchers', 'parceiras', 'afiliadas'] },
     { titulo: 'Ateliê', ids: ['os', 'atendimento', 'consultoria', 'criacao', 'fichas', 'provas', 'compras'] },
+    { titulo: 'Escola', ids: ['escola'] },
     { titulo: 'Financeiro', ids: ['financeiro', 'relatorios', 'dashboard'] },
     { titulo: 'Cadastros', canto: true, ids: ['produtos', 'servicos', 'site'] },
     { titulo: 'Ajustes', canto: true, ids: ['esteiras', 'cadastros', 'logins', 'integracoes'] },
@@ -1298,6 +1317,8 @@ export default function DasGCRM() {
         onSalvarVariante={salvarVariante} onRemoverVariante={removerVariante} onEscolherMosaico={escolherMosaico} />;
       case 'dashboard': return <Painel onRecarregar={recarregar} os={os} clientes={clientes} leads={leads} agenda={agenda} provas={provas} quizEnvios={quizEnvios} tarefas={tarefas} produtos={produtos} onNavegar={setPagina} onAbrirOS={abrirOS} />;
       case 'agenda': return <AgendaTarefas key={'ag' + abaAgenda.tick} abaInicial={abaAgenda.aba} agenda={agenda} tarefas={tarefas} clientes={clientes} os={os} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={setPagina} email={session.user.email} colaboradores={colaboradores} />;
+      case 'agenda_dia': return <AgendaPainel agenda={agenda} tarefas={tarefas} clientes={clientes} colaboradores={colaboradores} email={session.user.email} onNavegar={setPagina} onRecarregar={recarregar} />;
+      case 'lembretes': return <Notas tarefas={tarefas} onRecarregar={recarregar} email={session.user.email} />;
       case 'notas': return <Mural tarefas={tarefas} colaboradores={colaboradores} clientes={clientes} onRecarregar={recarregar} onNavegar={setPagina} email={session.user.email} />;
       case 'servicos': return <Servicos />;
       case 'site': return <SiteLoja />;
@@ -1307,6 +1328,7 @@ export default function DasGCRM() {
       case 'clientes': return <Clientes clientes={clientes} os={os} quizEnvios={quizEnvios} agenda={agenda} onRecarregar={recarregar} onSalvar={salvarCliente} onIrFluxo={() => setPagina('fluxo')} onNavegar={setPagina} onAbrirOS={abrirOS} onAbrirCom={abrirCom} produtos={produtos} />;
       case 'cadastros': return <Cadastros departamentos={departamentos} colaboradores={colaboradores} onRecarregar={recarregar} />;
       case 'infoprodutos': return <Infoprodutos clientes={clientes} onRecarregar={recarregar} onNavegar={setPagina} />;
+      case 'escola': return <Escola clientes={clientes} onRecarregar={recarregar} />;
       case 'consultoria': return <Consultoria clientes={clientes} os={os} agenda={agenda} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={navegar} />;
       case 'criacao': return <CriacaoOS os={os} clientes={clientes} quizEnvios={quizEnvios} onRecarregar={recarregar} onNavegar={setPagina} />;
       case 'orcamentos': return <OrcamentosOS os={os} clientes={clientes} onRecarregar={recarregar} />;

@@ -1,5 +1,6 @@
 import { finLiberada } from './PortaoFinanceira.jsx';
 import { Card, BtnSecondary } from './ui.jsx';
+import { depsDe, ehNota } from '../lib/atribuicao.js';
 
 export const AGENDAS = {
   adm: { label: 'ADM', cor: '#c4a45a' },
@@ -9,7 +10,7 @@ export const AGENDAS = {
   financeira: { label: 'Financeira', cor: '#0f766e', privada: true },
   tissu: { label: 'Das G Tissu (tecidos)', cor: '#7c3aed' },
 };
-const depDe = (t) => AGENDAS[t.departamento] ? t.departamento : 'adm';
+const depsValidos = (t) => { const d = depsDe(t).filter(k => AGENDAS[k]); return d.length ? d : ['adm']; };
 const atrasada = (t) => t.status !== 'concluida' && t.prazo && new Date(t.prazo + 'T23:59:59') < new Date();
 // Status em 3 cores: vermelho = falta fazer, amarelo = sendo feita, verde = executada.
 export const STATUS_TAREFA = {
@@ -18,7 +19,7 @@ export const STATUS_TAREFA = {
   concluida: { label: 'Feito', cor: '#16a34a', texto: '#fff' },
 };
 
-// Setores, cores de andamento e o resumo por setor (Painel e Central de Atendimento).
+// Setores, cores de andamento e o resumo por setor (Painel > Mapa geral).
 // A tela de tarefas em si é o Mural.jsx.
 export function TarefasPorAgenda({ tarefas, onAbrir }) {
   const liberada = finLiberada();
@@ -26,12 +27,12 @@ export function TarefasPorAgenda({ tarefas, onAbrir }) {
     <div style={{ marginBottom: 24 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
         <h3 style={{ fontSize: 15 }}>Tarefas por setor</h3>
-        {onAbrir && <BtnSecondary small onClick={onAbrir}>Abrir Notas e Tarefas</BtnSecondary>}
+        {onAbrir && <BtnSecondary small onClick={onAbrir}>Abrir painel dos departamentos</BtnSecondary>}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
         {Object.entries(AGENDAS).map(([k, a]) => {
           const trancada = a.privada && !liberada;
-          const pend = tarefas.filter(t => depDe(t) === k && t.status !== 'concluida').sort((x, y) => (x.prazo || '9999').localeCompare(y.prazo || '9999'));
+          const pend = tarefas.filter(t => !ehNota(t) && depsValidos(t).includes(k) && t.status !== 'concluida').sort((x, y) => (x.prazo || '9999').localeCompare(y.prazo || '9999'));
           const atr = pend.filter(atrasada).length;
           return (
             <Card key={k} onClick={onAbrir} style={{ borderTop: `3px solid ${a.cor}`, padding: 14, cursor: onAbrir ? 'pointer' : 'default' }}>

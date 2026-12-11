@@ -39,7 +39,7 @@ const BANCOS = [
   { tabela: 'infoproduto_clientes', nome: 'Infoprodutos (clientes)', data: 'created_at', tela: 'infoprodutos' },
   { tabela: 'provas', nome: 'Provas', data: 'created_at', tela: 'provas' },
   { tabela: 'financeiro_receber', nome: 'Contas a receber', data: 'created_at', tela: 'financeiro', privado: true },
-  { tabela: 'tarefas', nome: 'Tarefas', data: 'created_at', tela: 'agenda' },
+  { tabela: 'tarefas', nome: 'Tarefas', data: 'created_at', tela: 'notas' },
   { tabela: 'conversas_whatsapp', nome: 'Conversas WhatsApp', data: 'created_at', tela: 'central' },
   { tabela: 'produtos', nome: 'Produtos', data: 'criado_em', tela: 'produtos' },
 ];
@@ -296,7 +296,7 @@ export default function Painel({ os = [], clientes = [], leads = [], agenda = []
         })}
       </div>
 
-      <TarefasPorAgenda tarefas={tarefas} onAbrir={() => onNavegar('agenda')} />
+      <TarefasPorAgenda tarefas={tarefas} onAbrir={() => onNavegar('agenda_dia')} />
     </div>
   );
 }

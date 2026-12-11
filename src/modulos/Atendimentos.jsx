@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import { criarOS } from '../lib/api.js';
 import { DEPS_ESTEIRA, STATUS_ETAPA, ACOES, hojeISO, etapaAtual, etapasFechadas, minutosEntre, fmtMin, carregarItensAtendimento, depSugerido, abrirAtendimento, fecharEtapa } from '../lib/esteiras.js';
-import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, Campo, Aviso, Drawer, SeletorCliente, TabBar, fmtDate, erroDeSchema } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, Campo, Aviso, Drawer, ClienteRapido, TabBar, fmtDate, erroDeSchema } from './ui.jsx';
 
 // Atendimentos: abre qualquer departamento, serviço ou produto e acompanha a esteira de procedimento.
 // Cada etapa: iniciar, feito, pular, observação, declinar com motivo ou excluir. O tempo fica gravado.
@@ -101,7 +101,7 @@ export default function Atendimentos({ clientes = [], os = [], onRecarregar, onN
       {aba === 'tempo' && <TempoPorEtapa lista={lista} etapas={etapas} modelos={modelos} />}
 
       <Drawer open={novo} onClose={() => setNovo(false)} title="Novo atendimento" width={560}>
-        <NovoAtendimento clientes={clientes} modelos={modelos} onCriado={async (at) => { setNovo(false); await carregar(); setAbertoId(at.id); }} />
+        <NovoAtendimento clientes={clientes} modelos={modelos} onRecarregar={onRecarregar} onCriado={async (at) => { setNovo(false); await carregar(); setAbertoId(at.id); }} />
       </Drawer>
       <Drawer open={!!aberto} onClose={() => setAbertoId(null)} title={aberto ? `${aberto.numero} · ${nomeCli(aberto.cliente_id) || aberto.titulo || 'Atendimento'}` : ''} width={780}>
         {aberto && <DetalheAtendimento at={aberto} etapas={etapasDe(aberto.id)} cliente={clientes.find(c => c.id === aberto.cliente_id)} clientes={clientes} os={os} modelos={modelos}
@@ -111,7 +111,7 @@ export default function Atendimentos({ clientes = [], os = [], onRecarregar, onN
   );
 }
 
-function NovoAtendimento({ clientes, modelos, onCriado }) {
+function NovoAtendimento({ clientes, modelos, onRecarregar, onCriado }) {
   const [itens, setItens] = useState([]);
   const [f, setF] = useState({ cliente_id: '', departamento: '', modelo_id: '', item: '', titulo: '', data_evento: '', prioridade: 'normal', obs: '' });
   const [erro, setErro] = useState('');
@@ -153,7 +153,7 @@ function NovoAtendimento({ clientes, modelos, onCriado }) {
             </button>))}
         </div>
       </div>
-      <SeletorCliente clientes={clientes} value={f.cliente_id} onChange={v => set('cliente_id', v)} label="Cliente (opcional)" />
+      <ClienteRapido clientes={clientes} value={f.cliente_id} onChange={v => set('cliente_id', v)} onRecarregar={onRecarregar} label="Cliente (opcional)" origem="atendimento" />
       <div style={{ marginBottom: 14 }}>
         <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#6b7280', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>Serviço ou produto</label>
         <select value={f.item} onChange={e => escolherItem(e.target.value)} style={{ width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 14 }}>
@@ -277,7 +277,7 @@ function DetalheAtendimento({ at, etapas, cliente, clientes, os, modelos, onMudo
       </div>
 
       <Card style={{ marginBottom: 16, padding: 16 }}>
-        <SeletorCliente clientes={clientes} value={cab.cliente_id} onChange={v => setCab(c => ({ ...c, cliente_id: v }))} />
+        <ClienteRapido clientes={clientes} value={cab.cliente_id} onChange={v => setCab(c => ({ ...c, cliente_id: v }))} onRecarregar={onRecarregar} origem="atendimento" />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <Campo label="Prioridade" value={cab.prioridade} onChange={v => setCab(c => ({ ...c, prioridade: v || 'normal' }))} options={Object.entries(PRIOR).map(([value, p]) => ({ value, label: p.rotulo }))} />
           <Campo label="Data do evento" type="date" value={cab.data_evento} onChange={v => setCab(c => ({ ...c, data_evento: v }))} />

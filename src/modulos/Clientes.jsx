@@ -12,6 +12,8 @@ import { linkDoQuiz } from './quizConsultoria.js';
 import { DossiesDaCliente, ColorimetriaDaCliente } from './FichaDossie.jsx';
 import ChecklistAtendimento from './ChecklistAtendimento.jsx';
 import ImportarBling from './ImportarBling.jsx';
+import { docDe, comDoc, faltasFiscais } from '../lib/fiscal.js';
+export { docDe, comDoc, faltasFiscais };
 
 const OPCOES_ORIGEM = [['instagram', 'Instagram'], ['indicacao', 'Indicação'], ['loja_fisica', 'Loja física'], ['google', 'Google'], ['whatsapp', 'WhatsApp'], ['outro', 'Outro']].map(([value, label]) => ({ value, label }));
 const OPCOES_BIOTIPO = [['ampulheta', 'Ampulheta'], ['triangulo', 'Triângulo'], ['triangulo_invertido', 'Triângulo invertido'], ['retangulo', 'Retângulo'], ['oval', 'Oval']].map(([value, label]) => ({ value, label }));
@@ -69,24 +71,13 @@ function SugestoesCadastro({ clientes, nome, telefone, email, instagram, onAbrir
     </div>
   );
 }
-const FORM_VAZIO = { nome: '', telefone: '', email: '', instagram: '', endereco: '', origem: '', obs: '' };
+const FORM_VAZIO = { nome: '', doc: '', nascimento: '', telefone: '', email: '', instagram: '', endereco: '', origem: '', obs: '' };
 const OS_VAZIA = { descricao: '', data_evento: '', servico: '', ocasiao: '', data_entrega_prevista: '', valor_total: '', etapaInicial: 'atendimento' };
 const PECAS = ['Vestido de festa', 'Vestido de madrinha', 'Vestido de noiva', 'Vestido de formatura', 'Conjunto / alfaiataria', 'Saia e blusa', 'Macacão', 'Outro'].map(v => ({ value: v, label: v }));
 
 const soDig = (s) => String(s || '').replace(/\D/g, '');
-// Cadastro pronto para nota fiscal/etiqueta: documento + endereço estruturado (padrão NF-e/Bling).
-export const faltasFiscais = (c) => {
-  const f = [];
-  const doc = soDig(c.tipo_pessoa === 'J' ? c.cnpj || c.cpf : c.cpf);
-  if (!(doc.length === 11 || doc.length === 14)) f.push(c.tipo_pessoa === 'J' ? 'CNPJ' : 'CPF');
-  if (soDig(c.cep).length !== 8) f.push('CEP');
-  if (!c.logradouro) f.push('rua');
-  if (!c.numero) f.push('número');
-  if (!c.bairro) f.push('bairro');
-  if (!c.cidade) f.push('cidade');
-  if (!c.uf) f.push('UF');
-  return f;
-};
+const formDe = (c) => ({ ...c, doc: docDe(c) });
+const ROTULO_PESSOA = { F: 'Física', J: 'Jurídica', E: 'Estrangeira' };
 function msgErro(error) {
   if (!error) return '';
   if (erroDeSchema(error)) return 'O banco ainda não tem as colunas novas. Aplique a migração 20261102000000 no Supabase e tente de novo. (' + error.message + ')';
@@ -99,7 +90,7 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
   const [quizAberto, setQuizAberto] = useState(null);
   const [checklistAberto, setChecklistAberto] = useState(null);
   const [busca, setBusca] = useState('');
-  const [visao, setVisao] = useState('lista');
+  const [filtroNota, setFiltroNota] = useState('todas'); // todas | incompleto | completo
   const [sel, setSel] = useState(null);
   const [editando, setEditando] = useState(false);
   const [form, setForm] = useState({});
@@ -118,22 +109,22 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
   const [excluindo, setExcluindo] = useState(null); // null | { carregando } | { impedem: [...] } | { ok: true }
 
   const termo = busca.trim().toLowerCase(); const termoDig = termo.replace(/\D/g, '');
-  const filtrados = clientes.filter(c => !termo || (c.nome || '').toLowerCase().includes(termo) || (c.codigo || '').toLowerCase().includes(termo) || (termoDig.length >= 5 && soDig(c.cpf || c.cnpj).includes(termoDig)) || (termoDig.length >= 3 && (c.telefone || '').replace(/\D/g, '').includes(termoDig))
+  const filtrados = clientes.filter(c => filtroNota === 'todas' || (faltasFiscais(c).length > 0) === (filtroNota === 'incompleto')).filter(c => !termo || (c.nome || '').toLowerCase().includes(termo) || (c.codigo || '').toLowerCase().includes(termo) || (termoDig.length >= 5 && (soDig(c.cpf).includes(termoDig) || soDig(c.cnpj).includes(termoDig))) || (termoDig.length >= 3 && (c.telefone || '').replace(/\D/g, '').includes(termoDig))
     || (c.email || '').toLowerCase().includes(termo) || (c.instagram || '').toLowerCase().includes(termo.replace(/^@/, '')));
 
-  const abrirFicha = (c) => { setSel(c); setForm({ ...c }); setEditando(false); setAba('dados'); setErro(''); setAviso(''); setMostrarFormOS(false); setExcluindo(null); };
+  const abrirFicha = (c, abaInicial = 'dados') => { setSel(c); setForm(formDe(c)); setEditando(false); setAba(abaInicial); setErro(''); setAviso(''); setMostrarFormOS(false); setExcluindo(null); };
   const fecharFicha = () => { setSel(null); setErro(''); setAviso(''); setExcluindo(null); };
 
   async function salvarFicha() {
     setErro(''); setAviso('');
     if (!(form.nome || '').trim()) { setErro('O nome não pode ficar em branco.'); return; }
     if (!telefoneValido(form.telefone)) { setErro('Telefone incompleto: use DDD + número, ex.: (14) 99999-9999.'); return; }
-    const dados = { ...form, nome: form.nome.trim(), instagram: normalizarInstagram(form.instagram) || null };
+    const dados = comDoc({ ...form, nome: form.nome.trim(), instagram: normalizarInstagram(form.instagram) || null });
     setSalvando(true);
     const e = await onSalvar(dados);
     setSalvando(false);
     if (e) { setErro(msgErro(e)); return; }
-    setSel(prev => ({ ...prev, ...dados })); setForm(dados); setEditando(false); setAviso('Alterações salvas.');
+    setSel(prev => ({ ...prev, ...dados })); setForm(formDe({ ...sel, ...dados })); setEditando(false); setAviso('Alterações salvas.');
   }
 
   // Excluir: primeiro confere se há histórico ligado. Se houver, explica o que impede; se não, pede confirmação.
@@ -163,7 +154,7 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
     if (!novo.nome.trim()) { setErro('Informe o nome da cliente.'); return; }
     if (!telefoneValido(novo.telefone)) { setErro('Telefone incompleto: use DDD + número, ex.: (14) 99999-9999.'); return; }
     setSalvando(true); setErro('');
-    const { data: cliente, error } = await criarCliente({ ...novo, nome: novo.nome.trim(), instagram: normalizarInstagram(novo.instagram) });
+    const { data: cliente, error } = await criarCliente(comDoc({ ...novo, nome: novo.nome.trim(), instagram: normalizarInstagram(novo.instagram) }));
     if (error) { setSalvando(false); setErro(msgErro(error)); return; }
     let osCriada = null;
     if (destino === 'os') {
@@ -224,72 +215,58 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
       {!sel && aviso && <Aviso tipo="ok">{aviso}</Aviso>}
       <div style={{ marginBottom: 16, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <div style={{ display: 'flex', gap: 4 }}>
-          {[['lista', 'Lista'], ['codigos', 'Por código'], ['fiscal', 'Dados para nota']].map(([k, r]) => <button key={k} type="button" onClick={() => setVisao(k)} style={{ border: '1px solid ' + (visao === k ? '#111' : '#d1d5db'), background: visao === k ? '#111' : '#fff', color: visao === k ? '#c4a45a' : '#374151', borderRadius: 16, padding: '6px 12px', fontSize: 13, cursor: 'pointer' }}>{r}</button>)}
+          {[['todas', 'Todas'], ['incompleto', '🧾 Nota incompleta'], ['completo', '🧾 Pronta para nota']].map(([k, r]) => <button key={k} type="button" onClick={() => setFiltroNota(k)} style={{ border: '1px solid ' + (filtroNota === k ? '#111' : '#d1d5db'), background: filtroNota === k ? '#111' : '#fff', color: filtroNota === k ? '#c4a45a' : '#374151', borderRadius: 16, padding: '6px 12px', fontSize: 13, cursor: 'pointer' }}>{r}</button>)}
         </div>
         <input value={busca} onChange={e => setBusca(e.target.value)}  placeholder="Buscar por nome, código, CPF, telefone, e-mail ou Instagram..." style={{ width: '100%', maxWidth: 400, padding: '10px 14px', border: '1px solid #d1d5db', borderRadius: 8, fontSize: 14 }} />
       </div>
 
-      {visao !== 'lista' && <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, overflow: 'auto', background: '#fff' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-          <thead><tr style={{ background: '#111' }}>{(visao === 'codigos' ? ['Código', 'Nome', 'Telefone', 'E-mail', 'Origem'] : ['Código', 'Nome', 'Tipo', 'CPF / CNPJ', 'Cidade / UF', 'CEP', 'Pronto para nota']).map(h => <th key={h} style={{ padding: '10px 12px', textAlign: 'left', color: '#c4a45a', fontWeight: 600 }}>{h}</th>)}</tr></thead>
-          <tbody>
-            {[...filtrados].sort((a, b) => (a.codigo || 'ZZZ').localeCompare(b.codigo || 'ZZZ')).map(c => {
-              const faltas = faltasFiscais(c);
-              return (
-                <tr key={c.id} onClick={() => abrirFicha(c)} style={{ borderBottom: '1px solid #f3f4f6', cursor: 'pointer' }}>
-                  <td style={{ padding: '8px 12px', fontFamily: 'monospace' }}>{c.codigo || '—'}</td>
-                  <td style={{ padding: '8px 12px', fontWeight: 600 }}>{c.nome}</td>
-                  {visao === 'codigos' ? <>
-                    <td style={{ padding: '8px 12px' }}>{c.telefone || '—'}</td>
-                    <td style={{ padding: '8px 12px' }}>{c.email || '—'}</td>
-                    <td style={{ padding: '8px 12px' }}>{c.origem || '—'}</td>
-                  </> : <>
-                    <td style={{ padding: '8px 12px' }}>{c.tipo_pessoa === 'J' ? 'Jurídica' : c.tipo_pessoa === 'E' ? 'Estrangeira' : 'Física'}</td>
-                    <td style={{ padding: '8px 12px' }}>{(c.tipo_pessoa === 'J' ? c.cnpj || c.cpf : c.cpf) || '—'}</td>
-                    <td style={{ padding: '8px 12px' }}>{c.cidade ? `${c.cidade}${c.uf ? ' / ' + c.uf : ''}` : '—'}</td>
-                    <td style={{ padding: '8px 12px' }}>{c.cep || '—'}</td>
-                    <td style={{ padding: '8px 12px', color: faltas.length ? '#b45309' : '#15803d' }}>{faltas.length ? 'Falta: ' + faltas.join(', ') : 'Sim'}</td>
-                  </>}
-                </tr>);
-            })}
-            {filtrados.length === 0 && <tr><td colSpan={7} style={{ padding: 24, textAlign: 'center', color: '#9ca3af' }}>Nenhuma cliente encontrada.</td></tr>}
-          </tbody>
-        </table>
-      </div>}
-
-      {visao === 'lista' && <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, overflow: 'hidden', background: '#fff' }}>
+      {/* Lista única: dados do cadastro + situação da nota. O ícone 🧾 abre o cadastro completo para nota fiscal. */}
+      <div style={{ border: '1px solid #e5e7eb', borderRadius: 10, overflow: 'auto', background: '#fff' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: '#111' }}>
-              {['Código', 'Nome', 'Telefone', 'Instagram', 'Biotipo', 'Colorimetria', 'OS ativas', 'Ações'].map(h => <th key={h} style={{ padding: '12px 16px', textAlign: 'left', color: '#c4a45a', fontWeight: 600, fontSize: 13 }}>{h}</th>)}
+              {['Código', 'Nome', 'CPF / CNPJ', 'Nascimento', 'Telefone', 'Instagram', 'Cidade / UF', 'OS ativas', 'Nota', 'Ações'].map(h => <th key={h} style={{ padding: '12px 14px', textAlign: 'left', color: '#c4a45a', fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap' }}>{h}</th>)}
             </tr>
           </thead>
           <tbody>
             {filtrados.map((c, i) => {
               const ativas = os.filter(o => o.cliente_id === c.id && o.status_idx < TOTAL_ETAPAS);
+              const faltas = faltasFiscais(c);
+              const td = { padding: '10px 14px', fontSize: 14 };
               return (
                 <tr key={c.id} style={{ borderBottom: '1px solid #f3f4f6', background: i % 2 === 0 ? '#fff' : '#fafafa' }}>
-                  <td style={{ padding: '12px 16px', fontSize: 12, fontFamily: 'monospace', color: '#6b7280' }}>{c.codigo || '—'}</td>
-                  <td style={{ padding: '12px 16px', fontWeight: 600 }}>{c.nome}</td>
-                  <td style={{ padding: '12px 16px', fontSize: 14, color: '#6b7280' }}>{c.telefone || '—'}</td>
-                  <td style={{ padding: '12px 16px', fontSize: 14 }}>{linkInstagram(c.instagram) ? <a href={linkInstagram(c.instagram)} target="_blank" rel="noopener noreferrer" style={{ color: '#111' }}>@{usuarioInstagram(c.instagram)}</a> : (c.instagram || '—')}</td>
-                  <td style={{ padding: '12px 16px', fontSize: 14 }}>{c.biotipo ? rotuloDe(OPCOES_BIOTIPO, c.biotipo) : '—'}</td>
-                  <td style={{ padding: '12px 16px', fontSize: 14 }}>{c.colorimetria ? rotuloDe(OPCOES_COLORIMETRIA, c.colorimetria) : '—'}</td>
-                  <td style={{ padding: '12px 16px' }}>{ativas.length > 0 ? <Badge label={`${ativas.length} OS`} color="#c4a45a" /> : <span style={{ color: '#9ca3af', fontSize: 13 }}>—</span>}</td>
-                  <td style={{ padding: '12px 16px' }}><button onClick={() => abrirFicha(c)} style={{ padding: '5px 14px', background: '#111', color: '#c4a45a', border: 'none', borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Ver ficha</button></td>
+                  <td style={{ ...td, fontSize: 12, fontFamily: 'monospace', color: '#6b7280' }}>{c.codigo || '—'}</td>
+                  <td style={{ ...td, fontWeight: 600 }}>{c.nome}</td>
+                  <td style={{ ...td, whiteSpace: 'nowrap' }}>{docDe(c) || '—'}</td>
+                  <td style={{ ...td, color: '#6b7280' }}>{c.nascimento ? fmtDate(c.nascimento) : '—'}</td>
+                  <td style={{ ...td, color: '#6b7280', whiteSpace: 'nowrap' }}>{c.telefone || '—'}</td>
+                  <td style={td}>{linkInstagram(c.instagram) ? <a href={linkInstagram(c.instagram)} target="_blank" rel="noopener noreferrer" style={{ color: '#111' }}>@{usuarioInstagram(c.instagram)}</a> : (c.instagram || '—')}</td>
+                  <td style={{ ...td, color: '#6b7280' }}>{c.cidade ? `${c.cidade}${c.uf ? ' / ' + c.uf : ''}` : '—'}</td>
+                  <td style={td}>{ativas.length > 0 ? <Badge label={`${ativas.length} OS`} color="#c4a45a" /> : <span style={{ color: '#9ca3af', fontSize: 13 }}>—</span>}</td>
+                  <td style={td}>
+                    <button type="button" onClick={() => abrirFicha(c, 'nota')} title={faltas.length ? 'Cadastro para nota incompleto — falta ' + faltas.join(', ') + '. Clique para completar.' : 'Cadastro para nota completo. Clique para ver.'}
+                      style={{ border: '1px solid ' + (faltas.length ? '#fcd34d' : '#86efac'), background: faltas.length ? '#fffbeb' : '#f0fdf4', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontSize: 14, whiteSpace: 'nowrap' }}>
+                      🧾 <span style={{ fontSize: 11, fontWeight: 700, color: faltas.length ? '#b45309' : '#15803d' }}>{faltas.length ? 'falta ' + faltas.length : 'ok'}</span>
+                    </button>
+                  </td>
+                  <td style={td}><button onClick={() => abrirFicha(c)} style={{ padding: '5px 14px', background: '#111', color: '#c4a45a', border: 'none', borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>Ver ficha</button></td>
                 </tr>
               );
             })}
-            {filtrados.length === 0 && <tr><td colSpan={8} style={{ padding: 32, textAlign: 'center', color: '#9ca3af' }}>{clientes.length === 0 ? 'Nenhuma cliente cadastrada ainda. Use "Nova cliente" para começar.' : 'Nenhuma cliente encontrada.'}</td></tr>}
+            {filtrados.length === 0 && <tr><td colSpan={10} style={{ padding: 32, textAlign: 'center', color: '#9ca3af' }}>{clientes.length === 0 ? 'Nenhuma cliente cadastrada ainda. Use "Nova cliente" para começar.' : 'Nenhuma cliente encontrada.'}</td></tr>}
           </tbody>
         </table>
-      </div>}
+      </div>
 
       {/* ── Nova cliente ── */}
       <Drawer open={novoAberto} onClose={() => setNovoAberto(false)} title="Nova cliente" width={520}>
         {erro && <Aviso tipo="erro">{erro}</Aviso>}
         <Campo label="Nome completo *" value={novo.nome} onChange={v => setNovo(p => ({ ...p, nome: v }))} />
         <SugestoesCadastro clientes={clientes} nome={novo.nome} telefone={novo.telefone} email={novo.email} instagram={novo.instagram} onAbrir={(c) => { setNovoAberto(false); abrirFicha(c); }} />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <Campo label="CPF / CNPJ" value={novo.doc} onChange={v => setNovo(p => ({ ...p, doc: v }))} placeholder="Só números ou com pontos" />
+          <Campo label="Data de nascimento" value={novo.nascimento} onChange={v => setNovo(p => ({ ...p, nascimento: v }))} type="date" />
+        </div>
         <Campo label="Telefone (WhatsApp)" value={novo.telefone} onChange={v => setNovo(p => ({ ...p, telefone: v }))} placeholder="(14) 99999-9999" ajuda="Usado para confirmar agenda e enviar o quiz pelo WhatsApp." />
         <Campo label="E-mail" value={novo.email} onChange={v => setNovo(p => ({ ...p, email: v }))} type="email" />
         <Campo label="Instagram" value={novo.instagram} onChange={v => setNovo(p => ({ ...p, instagram: v, origem: p.origem || (usuarioInstagram(v) ? 'instagram' : '') }))} placeholder="@usuario ou link do perfil" />
@@ -322,23 +299,23 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
               <BtnPrimary small onClick={() => { setAba('historico'); setMostrarFormOS(true); setOsForm(OS_VAZIA); }}>+ Abrir encomenda (OS)</BtnPrimary>
               <BtnSecondary small onClick={() => { setAba('vendas'); setVendaTick(t => t + 1); }}>+ Abrir venda (produtos prontos)</BtnSecondary>
             </div>
-            <TabBar tabs={[{ id: 'dados', label: 'Dados' }, { id: 'medidas', label: 'Medidas' }, { id: 'fotos', label: 'Fotos e arquivos' }, { id: 'historico', label: 'OS, quiz e dossiê' }, { id: 'vendas', label: 'Vendas' }]} active={aba} onChange={setAba} />
+            <TabBar tabs={[{ id: 'dados', label: 'Cadastro' }, { id: 'nota', label: '🧾 Cadastro p/ nota fiscal' }, { id: 'medidas', label: 'Medidas' }, { id: 'fotos', label: 'Fotos e arquivos' }, { id: 'historico', label: 'OS, quiz e dossiê' }, { id: 'vendas', label: 'Vendas' }]} active={aba} onChange={setAba} />
             {erro && <Aviso tipo="erro">{erro}</Aviso>}
             {aviso && <Aviso tipo="ok">{aviso}</Aviso>}
-            {(aba === 'dados' || aba === 'medidas') && (
+            {(aba === 'dados' || aba === 'nota' || aba === 'medidas') && (
               <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 {editando ? (
                   <>
-                    <BtnSecondary small onClick={() => { setForm({ ...sel }); setEditando(false); setErro(''); }}>Cancelar</BtnSecondary>
+                    <BtnSecondary small onClick={() => { setForm(formDe(sel)); setEditando(false); setErro(''); }}>Cancelar</BtnSecondary>
                     <BtnPrimary small onClick={salvarFicha} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar'}</BtnPrimary>
                   </>
-                ) : <BtnSecondary small onClick={() => { setForm({ ...sel }); setEditando(true); setAviso(''); setExcluindo(null); }}>Editar cadastro</BtnSecondary>}
+                ) : <BtnSecondary small onClick={() => { setForm(formDe(sel)); setEditando(true); setAviso(''); setExcluindo(null); }}>Editar cadastro</BtnSecondary>}
               </div>
             )}
             {editando && <AvisoDuplicado clientes={clientes} atual={form} />}
 
             {aba === 'dados' && (() => {
-              const f = (k) => editando ? form[k] : sel[k];
+              const f = (k) => editando ? form[k] : k === 'doc' ? docDe(sel) : sel[k];
               const set = (k) => (v) => setForm(p => ({ ...p, [k]: v }));
               const ro = !editando;
               const secao = { fontSize: 11, fontWeight: 700, color: '#c4a45a', textTransform: 'uppercase', letterSpacing: 1, margin: '14px 0 8px' };
@@ -347,49 +324,28 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
                   <div style={secao}>Dados básicos</div>
                   <Campo label="Nome completo" value={f('nome')} onChange={set('nome')} readonly={ro} />
                   <Campo label="Apelido / Como chamar" value={f('apelido')} onChange={set('apelido')} readonly={ro} />
-                  <Campo label="CPF / CNPJ" value={f('cpf')} onChange={set('cpf')} readonly={ro} />
-                  <Campo label="Data de nascimento" value={ro ? fmtDate(sel.nascimento) : form.nascimento} onChange={set('nascimento')} readonly={ro} type="date" />
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <Campo label="CPF / CNPJ" value={f('doc')} onChange={set('doc')} readonly={ro} placeholder="Só números ou com pontos" />
+                    <Campo label="Data de nascimento" value={ro ? fmtDate(sel.nascimento) : form.nascimento} onChange={set('nascimento')} readonly={ro} type="date" />
+                  </div>
                   <div style={secao}>Contato</div>
                   <Campo label="Telefone (WhatsApp)" value={f('telefone')} onChange={set('telefone')} readonly={ro} placeholder="(14) 99999-9999" />
                   <Campo label="E-mail" value={f('email')} onChange={set('email')} readonly={ro} type="email" />
                   <Campo label="Instagram" value={f('instagram')} onChange={set('instagram')} readonly={ro} placeholder="@usuario ou link do perfil" />
                   <InstagramLink valor={f('instagram')} />
-                  <Campo label="Endereço (texto livre, antigo)" value={f('endereco')} onChange={set('endereco')} readonly={ro} type="textarea" rows={2} placeholder="Use os campos de nota fiscal abaixo" />
-                  <div style={secao}>Nota fiscal e etiqueta {(() => { const fl = faltasFiscais(editando ? form : sel); return <span style={{ color: fl.length ? '#b45309' : '#15803d', textTransform: 'none', letterSpacing: 0, fontWeight: 600 }}>· {fl.length ? 'falta ' + fl.join(', ') : 'completo'}</span>; })()}</div>
-                  <div style={{ fontSize: 12, color: '#6b7280', margin: '-4px 0 10px' }}>Código {sel.codigo || '—'} (gerado sozinho)</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                    <Campo label="Tipo de pessoa" value={ro ? ({ F: 'Física', J: 'Jurídica', E: 'Estrangeira' }[sel.tipo_pessoa] || 'Física') : (form.tipo_pessoa || 'F')} onChange={set('tipo_pessoa')} readonly={ro} options={[{ value: 'F', label: 'Física' }, { value: 'J', label: 'Jurídica' }, { value: 'E', label: 'Estrangeira' }]} />
-                    <Campo label="Contribuinte ICMS" value={ro ? ({ 1: 'Contribuinte', 2: 'Isento', 9: 'Não contribuinte' }[sel.contribuinte_icms] || 'Não contribuinte') : (form.contribuinte_icms || '9')} onChange={set('contribuinte_icms')} readonly={ro} options={[{ value: '9', label: 'Não contribuinte' }, { value: '1', label: 'Contribuinte' }, { value: '2', label: 'Isento' }]} />
-                  </div>
-                  {(editando ? form.tipo_pessoa : sel.tipo_pessoa) === 'J' && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                    <Campo label="Razão social" value={f('razao_social')} onChange={set('razao_social')} readonly={ro} />
-                    <Campo label="CNPJ" value={f('cnpj')} onChange={set('cnpj')} readonly={ro} />
-                    <Campo label="Inscrição estadual" value={f('ie')} onChange={set('ie')} readonly={ro} />
-                  </div>}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                    <Campo label="RG" value={f('rg')} onChange={set('rg')} readonly={ro} />
-                    <div>
-                      <Campo label="CEP" value={f('cep')} onChange={set('cep')} readonly={ro} placeholder="00000-000" />
-                      {!ro && soDig(form.cep).length === 8 && <button type="button" onClick={async () => {
-                        try {
-                          const r = await fetch(`https://viacep.com.br/ws/${soDig(form.cep)}/json/`); const j = await r.json();
-                          if (j.erro) { setErro('CEP não encontrado.'); return; }
-                          setForm(p => ({ ...p, logradouro: p.logradouro || j.logradouro, bairro: p.bairro || j.bairro, cidade: j.localidade, uf: j.uf, codigo_ibge: j.ibge }));
-                        } catch { setErro('Não consegui buscar o CEP agora. Preencha à mão.'); }
-                      }} style={{ marginTop: -8, marginBottom: 10, border: 'none', background: 'none', color: '#9a7a2c', textDecoration: 'underline', cursor: 'pointer', fontSize: 12, padding: 0 }}>Preencher endereço pelo CEP</button>}
-                    </div>
-                  </div>
-                  <Campo label="Rua / logradouro" value={f('logradouro')} onChange={set('logradouro')} readonly={ro} />
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 10 }}>
-                    <Campo label="Número" value={f('numero')} onChange={set('numero')} readonly={ro} />
-                    <Campo label="Complemento" value={f('complemento')} onChange={set('complemento')} readonly={ro} />
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 1fr', gap: 10 }}>
-                    <Campo label="Bairro" value={f('bairro')} onChange={set('bairro')} readonly={ro} />
-                    <Campo label="Cidade" value={f('cidade')} onChange={set('cidade')} readonly={ro} />
-                    <Campo label="UF" value={f('uf')} onChange={v => set('uf')(v.toUpperCase().slice(0, 2))} readonly={ro} />
-                  </div>
                   <Campo label="Como chegou até nós" value={ro ? rotuloDe(OPCOES_ORIGEM, sel.origem) : form.origem} onChange={set('origem')} readonly={ro} options={comAtual(OPCOES_ORIGEM, form.origem)} />
+                  {(() => {
+                    const fl = faltasFiscais(editando ? form : sel); const atual = editando ? form : sel;
+                    return (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 12px', margin: '6px 0 4px', borderRadius: 8, border: '1px solid ' + (fl.length ? '#fcd34d' : '#86efac'), background: fl.length ? '#fffbeb' : '#f0fdf4', fontSize: 13 }}>
+                        <span style={{ fontSize: 18 }}>🧾</span>
+                        <span style={{ flex: 1 }}>
+                          <b>Cadastro para nota fiscal:</b> {fl.length ? <span style={{ color: '#b45309' }}>falta {fl.join(', ')}</span> : <span style={{ color: '#15803d' }}>completo</span>}
+                          {atual.cidade && <span style={{ color: '#6b7280' }}> · {[atual.logradouro, atual.numero].filter(Boolean).join(', ')}{atual.logradouro ? ' — ' : ''}{atual.cidade}{atual.uf ? '/' + atual.uf : ''}</span>}
+                        </span>
+                        <button type="button" onClick={() => setAba('nota')} style={{ border: 'none', background: '#111', color: '#c4a45a', borderRadius: 6, padding: '5px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Abrir cadastro completo</button>
+                      </div>);
+                  })()}
                   <div style={secao}>Perfil de estilo</div>
                   <Campo label="Biotipo" value={ro ? rotuloDe(OPCOES_BIOTIPO, sel.biotipo) : form.biotipo} onChange={set('biotipo')} readonly={ro} options={comAtual(OPCOES_BIOTIPO, form.biotipo)} />
                   <Campo label="Colorimetria" value={ro ? rotuloDe(OPCOES_COLORIMETRIA, sel.colorimetria) : form.colorimetria} onChange={set('colorimetria')} readonly={ro} options={comAtual(OPCOES_COLORIMETRIA, form.colorimetria)} />
@@ -419,6 +375,74 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
                       )}
                     </div>
                   )}
+                </div>
+              );
+            })()}
+
+            {aba === 'nota' && (() => {
+              const f = (k) => editando ? form[k] : k === 'doc' ? docDe(sel) : sel[k];
+              const set = (k) => (v) => setForm(p => ({ ...p, [k]: v }));
+              const ro = !editando;
+              const atual = editando ? form : sel;
+              const pj = atual.tipo_pessoa === 'J';
+              const secao = { fontSize: 11, fontWeight: 700, color: '#c4a45a', textTransform: 'uppercase', letterSpacing: 1, margin: '14px 0 8px' };
+              const fl = faltasFiscais(atual);
+              return (
+                <div>
+                  <Aviso tipo={fl.length ? 'atencao' : 'ok'}>{fl.length ? <>Para emitir nota fiscal falta: <b>{fl.join(', ')}</b>.{ro && ' Clique em "Editar cadastro" para completar.'}</> : 'Cadastro completo para nota fiscal e etiqueta de envio.'}</Aviso>
+                  <div style={{ fontSize: 12, color: '#6b7280', margin: '-4px 0 10px' }}>Código {sel.codigo || '—'} (gerado sozinho). Nome, CPF/CNPJ e e-mail são os mesmos da aba Cadastro.</div>
+                  <div style={secao}>Identificação</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <Campo label="Tipo de pessoa" value={ro ? (ROTULO_PESSOA[sel.tipo_pessoa] || 'Física') : (form.tipo_pessoa || 'F')} onChange={set('tipo_pessoa')} readonly={ro} options={[{ value: 'F', label: 'Física' }, { value: 'J', label: 'Jurídica' }, { value: 'E', label: 'Estrangeira' }]} />
+                    <Campo label={pj ? 'CNPJ' : atual.tipo_pessoa === 'E' ? 'Documento (passaporte)' : 'CPF'} value={f('doc')} onChange={set('doc')} readonly={ro} />
+                  </div>
+                  <Campo label={pj ? 'Nome do contato' : 'Nome completo'} value={f('nome')} onChange={set('nome')} readonly={ro} />
+                  {pj && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <Campo label="Razão social" value={f('razao_social')} onChange={set('razao_social')} readonly={ro} />
+                    <Campo label="Nome fantasia" value={f('nome_fantasia')} onChange={set('nome_fantasia')} readonly={ro} />
+                  </div>}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <Campo label="Contribuinte ICMS" value={ro ? ({ 1: 'Contribuinte', 2: 'Isento', 9: 'Não contribuinte' }[sel.contribuinte_icms] || 'Não contribuinte') : (form.contribuinte_icms || '9')} onChange={set('contribuinte_icms')} readonly={ro} options={[{ value: '9', label: 'Não contribuinte' }, { value: '1', label: 'Contribuinte' }, { value: '2', label: 'Isento' }]} ajuda="Pessoa física quase sempre é “Não contribuinte”." />
+                    {pj ? <Campo label="Inscrição estadual" value={f('ie')} onChange={set('ie')} readonly={ro} placeholder="ou ISENTO" />
+                      : <Campo label="RG" value={f('rg')} onChange={set('rg')} readonly={ro} />}
+                  </div>
+                  {pj && <Campo label="Inscrição municipal" value={f('inscricao_municipal')} onChange={set('inscricao_municipal')} readonly={ro} />}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <Campo label="Data de nascimento" value={ro ? fmtDate(sel.nascimento) : form.nascimento} onChange={set('nascimento')} readonly={ro} type="date" />
+                    <Campo label="Telefone fixo" value={f('telefone_fixo')} onChange={set('telefone_fixo')} readonly={ro} />
+                  </div>
+                  <div style={secao}>Contato para a nota</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <Campo label="Celular / WhatsApp" value={f('telefone')} onChange={set('telefone')} readonly={ro} />
+                    <Campo label="E-mail" value={f('email')} onChange={set('email')} readonly={ro} type="email" />
+                  </div>
+                  <Campo label="E-mail para envio da nota (XML/DANFE)" value={f('email_nf')} onChange={set('email_nf')} readonly={ro} type="email" placeholder="Se ficar vazio, usa o e-mail acima" />
+                  <div style={secao}>Endereço (nota e etiqueta)</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <div>
+                      <Campo label="CEP" value={f('cep')} onChange={set('cep')} readonly={ro} placeholder="00000-000" />
+                      {!ro && soDig(form.cep).length === 8 && <button type="button" onClick={async () => {
+                        try {
+                          const r = await fetch(`https://viacep.com.br/ws/${soDig(form.cep)}/json/`); const j = await r.json();
+                          if (j.erro) { setErro('CEP não encontrado.'); return; }
+                          setForm(p => ({ ...p, logradouro: p.logradouro || j.logradouro, bairro: p.bairro || j.bairro, cidade: j.localidade, uf: j.uf, codigo_ibge: j.ibge }));
+                        } catch { setErro('Não consegui buscar o CEP agora. Preencha à mão.'); }
+                      }} style={{ marginTop: -8, marginBottom: 10, border: 'none', background: 'none', color: '#9a7a2c', textDecoration: 'underline', cursor: 'pointer', fontSize: 12, padding: 0 }}>Preencher endereço pelo CEP</button>}
+                    </div>
+                    <Campo label="País" value={f('pais') || (ro ? 'Brasil' : '')} onChange={set('pais')} readonly={ro} placeholder="Brasil" />
+                  </div>
+                  <Campo label="Rua / logradouro" value={f('logradouro')} onChange={set('logradouro')} readonly={ro} />
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 10 }}>
+                    <Campo label="Número" value={f('numero')} onChange={set('numero')} readonly={ro} placeholder="ou S/N" />
+                    <Campo label="Complemento" value={f('complemento')} onChange={set('complemento')} readonly={ro} />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 1fr', gap: 10 }}>
+                    <Campo label="Bairro" value={f('bairro')} onChange={set('bairro')} readonly={ro} />
+                    <Campo label="Cidade" value={f('cidade')} onChange={set('cidade')} readonly={ro} />
+                    <Campo label="UF" value={f('uf')} onChange={v => set('uf')(v.toUpperCase().slice(0, 2))} readonly={ro} />
+                  </div>
+                  <Campo label="Código IBGE da cidade" value={f('codigo_ibge')} onChange={set('codigo_ibge')} readonly={ro} ajuda="Vem sozinho quando busca pelo CEP." />
+                  {(sel.endereco || (editando && form.endereco)) && <Campo label="Endereço antigo (texto livre)" value={f('endereco')} onChange={set('endereco')} readonly={ro} type="textarea" rows={2} ajuda="Cadastro antigo. Passe para os campos acima e depois pode apagar." />}
                 </div>
               );
             })()}
