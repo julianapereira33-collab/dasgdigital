@@ -137,8 +137,8 @@ export default function Orcamentos({ os, clientes, onRecarregar, osFixoId = '', 
     const hoje = new Date();
     const venc = (dias) => new Date(hoje.getTime() + dias * 86400000).toISOString().slice(0, 10);
     const dataEvt = osSel.data_evento || venc(30);
-    const linhas = [{ descricao: 'Entrada (50%)', parcela: '1/2', valor: entrada, data_vencimento: venc(0) }, { descricao: 'Saldo (50%) — pagar antes da entrega', parcela: '2/2', valor: Math.round((total - entrada) * 100) / 100, data_vencimento: dataEvt }]
-      .map(l => ({ ...l, ordem_servico_id: osId, cliente_id: osSel.cliente_id, orcamento_id: salvo.id, status: 'pendente' }));
+    const linhas = [{ descricao: 'Entrada (50%)', parcela: '1/2', valor: entrada, data_vencimento: venc(0) }, { descricao: 'Saldo (50%) — pagar antes da entrega', parcela: '2/2', valor: Math.round((total - entrada) * 100) / 100, data_vencimento: dataEvt, forma: 'crediario' }]
+      .map(l => ({ ...l, ordem_servico_id: osId, cliente_id: osSel.cliente_id, orcamento_id: salvo.id, status: 'pendente', categoria: 'atelie', departamento: 'atelie' }));
     const { error } = await supabase.from('financeiro_receber').insert(linhas);
     if (error) { setOcupado(false); setErro(msgErro(error)); return; }
     await supabase.from('orcamentos').update({ aprovado_em: new Date().toISOString(), status: 'aprovado' }).eq('id', salvo.id);

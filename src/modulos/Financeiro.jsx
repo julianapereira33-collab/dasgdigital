@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import PortaoFinanceira, { finLiberada, travarFinanceira } from './PortaoFinanceira.jsx';
-import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Campo, Aviso, Drawer, fmtDate, erroDeSchema, SeletorCliente } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Campo, Aviso, Drawer, fmtDate, erroDeSchema, SeletorCliente, semAcento } from './ui.jsx';
 
 // Financeiro real: lê financeiro_receber (gerado por Orçamento/OS/Pedido), financeiro_pagar,
 // fornecedores e pagamentos_cakto (vendas online). Fica atrás da mesma senha da Agenda Financeira.
@@ -16,7 +16,9 @@ const msgErro = (e) => erroDeSchema(e) ? 'Falta aplicar a migração 20261205050
 
 export const CATEGORIAS_PAGAR = { tecido: 'Tecidos', aviamento: 'Aviamentos', costureira: 'Costureira / mão de obra', aluguel: 'Aluguel e contas', marketing: 'Marketing e anúncios', sistemas: 'Sistemas e assinaturas', impostos: 'Impostos e taxas', retirada: 'Retirada / pró-labore', outros: 'Outros' };
 export const CATEGORIAS_RECEBER = { atelie: 'Ateliê (OS)', venda: 'Venda de peça', consultoria: 'Consultoria', escola: 'Escola / cursos', digital: 'Produto digital', outros: 'Outros' };
-const FORMAS = { pix: 'Pix', cartao: 'Cartão', cartao_rede: 'Cartão na maquininha (Rede)', link_asaas: 'Link de pagamento (Asaas)', cakto: 'Cakto (online)', boleto: 'Boleto', dinheiro: 'Dinheiro', transferencia: 'Transferência' };
+export const FORMAS = { crediario: 'Crediário / a prazo (forma escolhida na baixa)', pix: 'Pix', cartao: 'Cartão', cartao_rede: 'Cartão na maquininha (Rede)', link_asaas: 'Link de pagamento (Asaas)', cakto: 'Cakto (online)', boleto: 'Boleto', dinheiro: 'Dinheiro', transferencia: 'Transferência' };
+// Formas que de fato movimentam o caixa: usadas na baixa
+export const FORMAS_CAIXA = Object.fromEntries(Object.entries(FORMAS).filter(([k]) => k !== 'crediario'));
 const opts = (o) => Object.entries(o).map(([value, label]) => ({ value, label }));
 // Cakto: status que contam como dinheiro que entrou / saiu
 const CAKTO_PAGO = ['paid', 'approved', 'purchase_approved', 'completed'];
@@ -47,6 +49,50 @@ function FinanceiroAberto({ clientes, os, onTravar }) {
   const [editRec, setEditRec] = useState(null);
   const [editPag, setEditPag] = useState(null);
   const [editForn, setEditForn] = useState(null);
+  const [baixa, setBaixa] = useState(null); // { tipo: 'receber'|'pagar', linha }
+  const [deps, setDeps] = useState([]);
+  const [cats, setCats] = useState([]);
+  const [semTabelasCat, setSemTabelasCat] = useState(false);
+
+  const carregarCadastros = useCallback(async () => {
+    const [d, k] = await Promise.all([
+      supabase.from('fin_departamentos').select('*').order('ordem').order('nome'),
+      supabase.from('fin_categorias').select('*').order('ordem').order('nome'),
+    ]);
+    if (d.error || k.error) {
+      // Migração ainda não aplicada: usa as listas fixas para a tela continuar funcionando
+      setSemTabelasCat(true);
+      setDeps(Object.entries(DEPS_FIN).map(([chave, nome], i) => ({ chave, nome, ativo: true, ordem: i })));
+      setCats([...Object.entries(CATEGORIAS_PAGAR).map(([chave, nome]) => ({ id: 'p-' + chave, tipo: 'pagar', chave, nome, ativo: true })), ...Object.entries(CATEGORIAS_RECEBER).map(([chave, nome]) => ({ id: 'r-' + chave, tipo: 'receber', chave, nome, ativo: true }))]);
+      return;
+    }
+    setSemTabelasCat(false); setDeps(d.data || []); setCats(k.data || []);
+  }, []);
+  useEffect(() => { carregarCadastros(); }, [carregarCadastros]);
+  const rotDeps = useMemo(() => ({ ...DEPS_FIN, ...Object.fromEntries(deps.map(d => [d.chave, d.nome])) }), [deps]);
+  const rotPagar = useMemo(() => ({ ...CATEGORIAS_PAGAR, ...Object.fromEntries(cats.filter(c => c.tipo === 'pagar').map(c => [c.chave, c.nome])) }), [cats]);
+  const rotReceber = useMemo(() => ({ ...CATEGORIAS_RECEBER, ...Object.fromEntries(cats.filter(c => c.tipo === 'receber').map(c => [c.chave, c.nome])) }), [cats]);
+
+  // Atalhos "+": criam categoria / fornecedor sem sair do lançamento
+  async function novaCategoria(tipo, nome, departamento) {
+    nome = (nome || '').trim(); if (!nome) return { erro: 'Digite o nome da categoria.' };
+    const existente = cats.find(c => c.tipo === tipo && semAcento(c.nome) === semAcento(nome));
+    if (existente) return { chave: existente.chave };
+    if (semTabelasCat) return { erro: 'Para criar categorias, falta aplicar a migração 20261211160000 no Supabase.' };
+    let chave = semAcento(nome).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'cat';
+    const base = chave; let i = 2;
+    while (cats.some(c => c.tipo === tipo && c.chave === chave)) chave = base + '_' + i++;
+    const { error } = await supabase.from('fin_categorias').insert({ tipo, chave, nome, departamento: departamento || null });
+    if (error) return { erro: msgErro(error) };
+    await carregarCadastros(); return { chave };
+  }
+  async function novoFornecedorRapido({ nome, telefone }) {
+    nome = (nome || '').trim(); if (!nome) return { erro: 'Digite o nome do fornecedor.' };
+    const { data, error } = await supabase.from('fornecedores').insert({ nome, telefone: telefone || null, ativo: true }).select().single();
+    if (error) return { erro: msgErro(error) };
+    setFornecedores(fs => [...fs, data].sort((a, b) => (a.nome || '').localeCompare(b.nome || '')));
+    return { id: data.id };
+  }
 
   const carregar = useCallback(async () => {
     const [r, p, f, c, esc] = await Promise.all([
@@ -107,13 +153,35 @@ function FinanceiroAberto({ clientes, os, onTravar }) {
   }, [receber, pagar, caktoMov]);
 
   // ── Ações: receber ──
-  async function baixaReceber(r) {
-    const valor = window.prompt(`Valor recebido de ${nomeCli(r.cliente_id) || r.descricao || 'lançamento'}:`, String(n(r.valor)).replace('.', ','));
-    if (valor == null) return;
-    const v = Number(String(valor).replace(/\./g, '').replace(',', '.'));
-    const { error } = await supabase.from('financeiro_receber').update({ status: 'pago', pago_em: new Date().toISOString(), valor_pago: isNaN(v) ? n(r.valor) : v }).eq('id', r.id);
-    if (error) { setErro(msgErro(error)); return; }
-    setAviso('Recebimento registrado.'); carregar();
+  function baixaReceber(r) { setBaixa({ tipo: 'receber', linha: r }); }
+
+  // Baixa (receber ou pagar): data, valor, forma que entrou/saiu do caixa. Se for parcial, o restante continua em aberto (crediário).
+  async function confirmarBaixa({ data, valor, forma, restanteVenc, manterRestante }) {
+    const { tipo, linha } = baixa;
+    const tabela = tipo === 'receber' ? 'financeiro_receber' : 'financeiro_pagar';
+    const total = n(linha.valor), v = n(valor);
+    if (!v || v <= 0) return 'Informe o valor.';
+    if (!forma) return 'Escolha a forma de pagamento.';
+    const parcial = v < total - 0.004 && manterRestante;
+    const pagoEm = data ? new Date(data + 'T12:00:00').toISOString() : new Date().toISOString();
+    const upd = { status: 'pago', pago_em: pagoEm, valor_pago: v, forma, ...(parcial ? { valor: v } : {}) };
+    const { error } = await supabase.from(tabela).update(upd).eq('id', linha.id);
+    if (error) return msgErro(error);
+    if (parcial) {
+      const { id, created_at, pago_em, valor_pago, comprovante_arquivo_id, lembrete_enviado_em, updated_at, ...resto } = linha; // eslint-disable-line no-unused-vars
+      const novo = { ...resto, valor: Math.round((total - v) * 100) / 100, status: 'pendente', forma: 'crediario', data_vencimento: restanteVenc || linha.data_vencimento, descricao: (linha.descricao || (tipo === 'receber' ? 'Recebimento' : 'Conta')).replace(/ \(restante\)$/, '') + ' (restante)', ...(tipo === 'pagar' ? { recorrente: false } : {}) };
+      const { error: e2 } = await supabase.from(tabela).insert(novo);
+      if (e2) return msgErro(e2);
+    }
+    if (tipo === 'pagar' && linha.recorrente && linha.data_vencimento) {
+      const d = new Date(linha.data_vencimento + 'T12:00:00'); d.setMonth(d.getMonth() + 1);
+      const prox = d.toLocaleDateString('sv-SE');
+      const jaTem = pagar.some(x => x.descricao === linha.descricao && x.data_vencimento === prox);
+      if (!jaTem) await supabase.from('financeiro_pagar').insert({ descricao: linha.descricao, valor: linha.valor, data_vencimento: prox, fornecedor_id: linha.fornecedor_id, categoria: linha.categoria, forma: 'crediario', recorrente: true, tipo_despesa: linha.tipo_despesa || 'fixa', departamento: linha.departamento, observacoes: linha.observacoes, status: 'pendente' });
+    }
+    setBaixa(null);
+    setAviso((tipo === 'receber' ? 'Recebimento registrado.' : 'Pagamento registrado.') + (parcial ? ` O restante (${brl(total - v)}) continua em aberto.` : '') + (tipo === 'pagar' && linha.recorrente ? ' A conta do próximo mês já foi criada.' : ''));
+    carregar(); return null;
   }
   async function estornarReceber(r) {
     if (!window.confirm('Voltar este lançamento para "pendente"?')) return;
@@ -142,21 +210,7 @@ function FinanceiroAberto({ clientes, os, onTravar }) {
     if (error) return msgErro(error);
     setEditPag(null); setAviso('Conta salva.'); carregar(); return null;
   }
-  async function pagarConta(p) {
-    const valor = window.prompt(`Valor pago (${p.descricao || 'conta'}):`, String(n(p.valor)).replace('.', ','));
-    if (valor == null) return;
-    const v = Number(String(valor).replace(/\./g, '').replace(',', '.'));
-    const { error } = await supabase.from('financeiro_pagar').update({ status: 'pago', pago_em: new Date().toISOString(), valor_pago: isNaN(v) ? n(p.valor) : v }).eq('id', p.id);
-    if (error) { setErro(msgErro(error)); return; }
-    // Conta recorrente: já cria a do mês seguinte
-    if (p.recorrente && p.data_vencimento) {
-      const d = new Date(p.data_vencimento + 'T12:00:00'); d.setMonth(d.getMonth() + 1);
-      const prox = d.toLocaleDateString('sv-SE');
-      const jaTem = pagar.some(x => x.descricao === p.descricao && x.data_vencimento === prox);
-      if (!jaTem) await supabase.from('financeiro_pagar').insert({ descricao: p.descricao, valor: p.valor, data_vencimento: prox, fornecedor_id: p.fornecedor_id, categoria: p.categoria, forma: p.forma, recorrente: true, tipo_despesa: p.tipo_despesa || 'fixa', departamento: p.departamento, observacoes: p.observacoes, status: 'pendente' });
-    }
-    setAviso(p.recorrente ? 'Pagamento registrado e a conta do próximo mês já foi criada.' : 'Pagamento registrado.'); carregar();
-  }
+  function pagarConta(p) { setBaixa({ tipo: 'pagar', linha: p }); }
   async function reabrirConta(p) {
     if (!window.confirm('Voltar esta conta para "pendente"?')) return;
     const { error } = await supabase.from('financeiro_pagar').update({ status: 'pendente', pago_em: null, valor_pago: null }).eq('id', p.id);
@@ -187,7 +241,9 @@ function FinanceiroAberto({ clientes, os, onTravar }) {
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
         <h1 style={{ fontSize: 24, fontWeight: 700 }}>Financeiro</h1>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <BtnPrimary small onClick={() => { setAba('pagar'); setEditPag({ data_vencimento: hojeISO(), forma: 'crediario' }); }}>+ Conta a pagar</BtnPrimary>
+          <BtnPrimary small onClick={() => { setAba('receber'); setEditRec({ data_vencimento: hojeISO(), categoria: 'atelie', forma: 'crediario' }); }}>+ A receber</BtnPrimary>
           <input type="month" value={mes} onChange={e => setMes(e.target.value || hojeISO().slice(0, 7))} style={{ padding: '6px 10px', border: '1px solid #d1d5db', borderRadius: 6 }} />
           <BtnSecondary small onClick={onTravar}>Travar</BtnSecondary>
         </div>
@@ -210,8 +266,10 @@ function FinanceiroAberto({ clientes, os, onTravar }) {
         { id: 'cakto', label: 'Vendas online (Cakto e Escola)' },
         { id: 'analise', label: 'Análise do mês' },
         { id: 'fornecedores', label: 'Fornecedores' },
+        { id: 'departamentos', label: 'Departamentos e categorias' },
       ]} />
-      {aba === 'analise' && <AnaliseMes mes={mes} receber={receber} pagar={pagar} cakto={cakto} />}
+      {aba === 'analise' && <AnaliseMes mes={mes} receber={receber} pagar={pagar} cakto={cakto} rotDeps={rotDeps} rotPagar={rotPagar} rotReceber={rotReceber} />}
+      {aba === 'departamentos' && <GerirDepartamentos deps={deps} cats={cats} semTabelas={semTabelasCat} onMudou={carregarCadastros} onNovaCategoria={novaCategoria} setErro={setErro} />}
 
       {aba === 'resumo' && (
         <Card>
@@ -235,19 +293,19 @@ function FinanceiroAberto({ clientes, os, onTravar }) {
             </table>
           </div>
           <h3 style={{ fontWeight: 700, margin: '20px 0 10px' }}>Despesas de {nomeMes(mes)} por categoria</h3>
-          <PorCategoria itens={pagar.filter(p => mesDe(p.status === 'pago' ? (p.pago_em || p.data_vencimento) : p.data_vencimento) === mes)} rotulos={CATEGORIAS_PAGAR} campoValor={(p) => n(p.status === 'pago' ? (p.valor_pago ?? p.valor) : p.valor)} />
+          <PorCategoria itens={pagar.filter(p => mesDe(p.status === 'pago' ? (p.pago_em || p.data_vencimento) : p.data_vencimento) === mes)} rotulos={rotPagar} campoValor={(p) => n(p.status === 'pago' ? (p.valor_pago ?? p.valor) : p.valor)} />
         </Card>
       )}
 
       {aba === 'receber' && (
         <div>
-          <Barra filtro={filtroRec} setFiltro={setFiltroRec} onNovo={() => setEditRec({ data_vencimento: hojeISO(), categoria: 'atelie' })} rotuloNovo="Novo a receber" />
+          <Barra filtro={filtroRec} setFiltro={setFiltroRec} onNovo={() => setEditRec({ data_vencimento: hojeISO(), categoria: 'atelie', forma: 'crediario' })} rotuloNovo="Novo a receber" />
           {filtra(receber, filtroRec).length === 0 && <Card style={{ color: '#9ca3af', textAlign: 'center' }}>Nada aqui. As parcelas nascem sozinhas quando um orçamento é aprovado ou um pedido é pago; use "Novo a receber" para lançamentos avulsos.</Card>}
           {filtra(receber, filtroRec).map(r => (
             <Card key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 10, flexWrap: 'wrap', borderLeft: `4px solid ${r.status === 'pago' ? '#22c55e' : vencida(r) ? '#ef4444' : '#f59e0b'}` }}>
               <div style={{ minWidth: 220 }}>
                 <div style={{ fontWeight: 600 }}>{nomeCli(r.cliente_id) || r.descricao || 'Lançamento'}</div>
-                <div style={{ fontSize: 13, color: '#6b7280' }}>{[numOS(r.ordem_servico_id), r.descricao, r.parcela, FORMAS[r.forma] || r.forma, CATEGORIAS_RECEBER[r.categoria]].filter(Boolean).join(' · ')}</div>
+                <div style={{ fontSize: 13, color: '#6b7280' }}>{[numOS(r.ordem_servico_id), r.descricao, r.parcela, r.forma === 'crediario' ? 'Crediário' : (FORMAS[r.forma] || r.forma), rotReceber[r.categoria] || r.categoria, rotDeps[r.departamento]].filter(Boolean).join(' · ')}</div>
                 <div style={{ fontSize: 12, color: vencida(r) ? '#dc2626' : '#9ca3af' }}>Venc.: {fmtDate(r.data_vencimento)}{r.pago_em ? ` · recebido em ${fmtDate(r.pago_em)}` : ''}</div>
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -262,19 +320,19 @@ function FinanceiroAberto({ clientes, os, onTravar }) {
 
       {aba === 'pagar' && (
         <div>
-          <Barra filtro={filtroPag} setFiltro={setFiltroPag} onNovo={() => setEditPag({ data_vencimento: hojeISO(), categoria: 'outros' })} rotuloNovo="Nova conta a pagar" />
+          <Barra filtro={filtroPag} setFiltro={setFiltroPag} onNovo={() => setEditPag({ data_vencimento: hojeISO(), forma: 'crediario' })} rotuloNovo="Nova conta a pagar" />
           {filtra(pagar, filtroPag).length === 0 && <Card style={{ color: '#9ca3af', textAlign: 'center' }}>Nenhuma conta. Cadastre aluguel, costureiras, tecidos, anúncios e assinaturas; marque "recorrente" nas mensais.</Card>}
           {filtra(pagar, filtroPag).map(p => (
             <Card key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 10, flexWrap: 'wrap', borderLeft: `4px solid ${p.status === 'pago' ? '#22c55e' : vencida(p) ? '#ef4444' : '#f59e0b'}` }}>
               <div style={{ minWidth: 220 }}>
                 <div style={{ fontWeight: 600 }}>{p.descricao || 'Conta'}{p.recorrente && <span style={{ color: '#6366f1', fontSize: 12 }}> · mensal</span>}</div>
-                <div style={{ fontSize: 13, color: '#6b7280' }}>{[nomeForn(p.fornecedor_id), CATEGORIAS_PAGAR[p.categoria], FORMAS[p.forma], numOS(p.ordem_servico_id)].filter(Boolean).join(' · ')}</div>
+                <div style={{ fontSize: 13, color: '#6b7280' }}>{[nomeForn(p.fornecedor_id), rotDeps[p.departamento], rotPagar[p.categoria] || p.categoria, p.forma === 'crediario' ? 'Crediário' : FORMAS[p.forma], numOS(p.ordem_servico_id)].filter(Boolean).join(' · ')}</div>
                 <div style={{ fontSize: 12, color: vencida(p) ? '#dc2626' : '#9ca3af' }}>Venc.: {fmtDate(p.data_vencimento)}{p.pago_em ? ` · pago em ${fmtDate(p.pago_em)}` : ''}</div>
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <span style={{ fontWeight: 700, fontSize: 16, color: '#dc2626' }}>{brl(p.status === 'pago' ? (p.valor_pago ?? p.valor) : p.valor)}</span>
                 <Badge label={p.status === 'pago' ? 'Pago' : vencida(p) ? 'Vencida' : 'Pendente'} color={p.status === 'pago' ? '#22c55e' : vencida(p) ? '#ef4444' : '#f59e0b'} />
-                {p.status !== 'pago' ? <BtnPrimary small onClick={() => pagarConta(p)}>Marcar pago</BtnPrimary> : <BtnSecondary small onClick={() => reabrirConta(p)}>Reabrir</BtnSecondary>}
+                {p.status !== 'pago' ? <BtnPrimary small onClick={() => pagarConta(p)}>Dar baixa</BtnPrimary> : <BtnSecondary small onClick={() => reabrirConta(p)}>Reabrir</BtnSecondary>}
                 <BtnSecondary small onClick={() => setEditPag(p)}>Editar</BtnSecondary>
               </div>
             </Card>))}
@@ -313,10 +371,13 @@ function FinanceiroAberto({ clientes, os, onTravar }) {
       )}
 
       <Drawer open={!!editRec} onClose={() => setEditRec(null)} title={editRec?.id ? 'Editar a receber' : 'Novo a receber'}>
-        {editRec && <FormReceber inicial={editRec} clientes={clientes} os={os} onSalvar={salvarReceber} onExcluir={editRec.id ? () => excluirReceber(editRec) : null} />}
+        {editRec && <FormReceber inicial={editRec} clientes={clientes} os={os} deps={deps} cats={cats} onNovaCategoria={novaCategoria} onSalvar={salvarReceber} onExcluir={editRec.id ? () => excluirReceber(editRec) : null} />}
       </Drawer>
       <Drawer open={!!editPag} onClose={() => setEditPag(null)} title={editPag?.id ? 'Editar conta a pagar' : 'Nova conta a pagar'}>
-        {editPag && <FormPagar inicial={editPag} fornecedores={fornecedores} os={os} clientes={clientes} onSalvar={salvarPagar} onExcluir={editPag.id ? () => excluirConta(editPag) : null} />}
+        {editPag && <FormPagar inicial={editPag} fornecedores={fornecedores} os={os} clientes={clientes} deps={deps} cats={cats} onNovaCategoria={novaCategoria} onNovoFornecedor={novoFornecedorRapido} onSalvar={salvarPagar} onExcluir={editPag.id ? () => excluirConta(editPag) : null} />}
+      </Drawer>
+      <Drawer open={!!baixa} onClose={() => setBaixa(null)} title={baixa?.tipo === 'pagar' ? 'Dar baixa: pagamento' : 'Dar baixa: recebimento'} width={420}>
+        {baixa && <FormBaixa linha={baixa.linha} tipo={baixa.tipo} titulo={baixa.tipo === 'pagar' ? (baixa.linha.descricao || nomeForn(baixa.linha.fornecedor_id)) : (nomeCli(baixa.linha.cliente_id) || baixa.linha.descricao)} onConfirmar={confirmarBaixa} />}
       </Drawer>
       <Drawer open={!!editForn} onClose={() => setEditForn(null)} title={editForn?.id ? 'Editar fornecedor' : 'Novo fornecedor'}>
         {editForn && <FormFornecedor inicial={editForn} onSalvar={salvarForn} />}
@@ -354,12 +415,58 @@ function PorCategoria({ itens, rotulos, campoValor }) {
     </div>));
 }
 
-function FormReceber({ inicial, clientes, os, onSalvar, onExcluir }) {
+// Select com atalho ＋ ao lado: abre um campo ali mesmo para cadastrar sem sair do lançamento.
+function SelectComMais({ label, value, onChange, options, ajuda, placeholderNovo, onCriar, extraNovo }) {
+  const [novo, setNovo] = useState(null);
+  const [extra, setExtra] = useState('');
+  const [erro, setErro] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const st = { width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 14, boxSizing: 'border-box', fontFamily: 'inherit', background: '#fff' };
+  async function criar() {
+    setOcupado(true); setErro('');
+    const r = await onCriar(novo, extra);
+    setOcupado(false);
+    if (r?.erro) { setErro(r.erro); return; }
+    setNovo(null); setExtra('');
+  }
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#6b7280', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>{label}</label>
+      <div style={{ display: 'flex', gap: 6 }}>
+        <select value={value || ''} onChange={e => onChange(e.target.value)} style={st}>
+          <option value="">Selecionar...</option>
+          {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+        <button type="button" title="Cadastrar novo" onClick={() => setNovo(novo == null ? '' : null)} style={{ width: 38, flexShrink: 0, border: '1px solid #c4a45a', background: novo == null ? '#fffdf7' : '#111', color: novo == null ? '#8a6d2b' : '#c4a45a', borderRadius: 6, fontSize: 18, fontWeight: 700, cursor: 'pointer' }}>＋</button>
+      </div>
+      {novo != null && (
+        <div style={{ marginTop: 6, padding: 8, background: '#fffdf7', border: '1px dashed #c4a45a', borderRadius: 6 }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <input autoFocus value={novo} placeholder={placeholderNovo} onChange={e => setNovo(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); criar(); } }} style={{ ...st, flex: 2, minWidth: 140 }} />
+            {extraNovo && <input value={extra} placeholder={extraNovo} onChange={e => setExtra(e.target.value)} style={{ ...st, flex: 1, minWidth: 110 }} />}
+            <BtnPrimary small disabled={ocupado} onClick={criar}>{ocupado ? '...' : 'Incluir'}</BtnPrimary>
+          </div>
+          {erro && <div style={{ color: '#b91c1c', fontSize: 12, marginTop: 4 }}>{erro}</div>}
+        </div>)}
+      {ajuda && <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 4 }}>{ajuda}</div>}
+    </div>
+  );
+}
+
+// Categorias do tipo, do departamento escolhido + as que valem para todos
+const catsDoDep = (cats, tipo, dep, atual) => cats.filter(c => c.tipo === tipo && (c.ativo !== false || c.chave === atual) && (!c.departamento || !dep || c.departamento === dep))
+  .map(c => ({ value: c.chave, label: c.nome }));
+const depsAtivos = (deps, atual) => deps.filter(d => d.ativo !== false || d.chave === atual).map(d => ({ value: d.chave, label: d.nome }));
+
+const AJUDA_CREDIARIO = 'Deixe em Crediário: na hora do pagamento você dá baixa e escolhe a forma real (Pix, cartão, dinheiro...).';
+
+function FormReceber({ inicial, clientes, os, deps, cats, onNovaCategoria, onSalvar, onExcluir }) {
   const [f, setF] = useState(inicial);
   const [erro, setErro] = useState('');
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const osCli = os.filter(o => !f.cliente_id || o.cliente_id === f.cliente_id);
   const travado = !!(inicial.orcamento_id || inicial.pedido_venda_id);
+  const pago = inicial.status === 'pago';
   return (
     <div>
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
@@ -367,11 +474,15 @@ function FormReceber({ inicial, clientes, os, onSalvar, onExcluir }) {
       <SeletorCliente clientes={clientes} value={f.cliente_id || ''} onChange={v => !travado && set('cliente_id', v)} label="Cliente (opcional)" />
       <Campo label="Atendimento / OS (opcional)" value={f.ordem_servico_id} onChange={v => set('ordem_servico_id', v)} options={osCli.map(o => ({ value: o.id, label: `${o.numero || 'OS'} — ${clientes.find(c => c.id === o.cliente_id)?.nome || ''}` }))} />
       <Campo label="Descrição" value={f.descricao} onChange={v => set('descricao', v)} placeholder="Ex.: Oficina de modelagem, venda balcão" />
-      <Campo label="Valor (R$)" type="number" value={f.valor} onChange={v => !travado && set('valor', v)} readonly={travado} />
-      <Campo label="Vencimento" type="date" value={f.data_vencimento} onChange={v => set('data_vencimento', v)} />
-      <Campo label="Forma" value={f.forma} onChange={v => set('forma', v)} options={opts(FORMAS)} />
-      <Campo label="Categoria" value={f.categoria} onChange={v => set('categoria', v)} options={opts(CATEGORIAS_RECEBER)} />
-      <Campo label="Departamento (área que vendeu)" value={f.departamento} onChange={v => set('departamento', v)} options={opts(DEPS_FIN)} />
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <Campo label="Valor (R$)" type="number" value={f.valor} onChange={v => !travado && set('valor', v)} readonly={travado} />
+        <Campo label="Vencimento" type="date" value={f.data_vencimento} onChange={v => set('data_vencimento', v)} />
+      </div>
+      <Campo label="Departamento (centro de custo)" value={f.departamento} onChange={v => set('departamento', v)} options={depsAtivos(deps, f.departamento)} />
+      <SelectComMais label="Categoria" value={f.categoria} onChange={v => set('categoria', v)} options={catsDoDep(cats, 'receber', f.departamento, f.categoria)} placeholderNovo="Nome da nova categoria"
+        onCriar={async (nome) => { const r = await onNovaCategoria('receber', nome, f.departamento); if (r.chave) set('categoria', r.chave); return r; }}
+        ajuda={f.departamento ? 'A nova categoria fica dentro do departamento escolhido.' : 'Escolha o departamento antes para a categoria nova ficar nele.'} />
+      <Campo label={pago ? 'Forma recebida' : 'Forma de pagamento'} value={f.forma} onChange={v => set('forma', v)} options={opts(pago ? FORMAS_CAIXA : FORMAS)} ajuda={pago ? null : AJUDA_CREDIARIO} />
       <Campo label="Parcela" value={f.parcela} onChange={v => set('parcela', v)} placeholder="Ex.: 1/3, Entrada, Saldo" />
       <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
         <BtnPrimary onClick={async () => { if (!n(f.valor)) { setErro('Informe o valor.'); return; } const e = await onSalvar(f); if (e) setErro(e); }}>Salvar</BtnPrimary>
@@ -381,30 +492,129 @@ function FormReceber({ inicial, clientes, os, onSalvar, onExcluir }) {
   );
 }
 
-function FormPagar({ inicial, fornecedores, os, clientes, onSalvar, onExcluir }) {
+function FormPagar({ inicial, fornecedores, os, clientes, deps, cats, onNovaCategoria, onNovoFornecedor, onSalvar, onExcluir }) {
   const [f, setF] = useState(inicial);
   const [erro, setErro] = useState('');
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
+  const pago = inicial.status === 'pago';
   return (
     <div>
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
       <Campo label="Descrição" value={f.descricao} onChange={v => set('descricao', v)} placeholder="Ex.: Aluguel do ateliê, crepe para OS 12" />
-      <Campo label="Valor (R$)" type="number" value={f.valor} onChange={v => set('valor', v)} />
-      <Campo label="Vencimento" type="date" value={f.data_vencimento} onChange={v => set('data_vencimento', v)} />
-      <Campo label="Categoria" value={f.categoria} onChange={v => set('categoria', v)} options={opts(CATEGORIAS_PAGAR)} />
-      <Campo label="Fornecedor" value={f.fornecedor_id} onChange={v => set('fornecedor_id', v)} options={fornecedores.filter(x => x.ativo !== false || x.id === f.fornecedor_id).map(x => ({ value: x.id, label: x.nome }))} ajuda="Cadastre novos na aba Fornecedores." />
-      <Campo label="Forma de pagamento" value={f.forma} onChange={v => set('forma', v)} options={opts(FORMAS)} />
-      <Campo label="Ligada a uma OS (custo do atendimento)" value={f.ordem_servico_id} onChange={v => set('ordem_servico_id', v)} options={os.map(o => ({ value: o.id, label: `${o.numero || 'OS'} — ${clientes.find(c => c.id === o.cliente_id)?.nome || ''}` }))} />
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <Campo label="Despesa" value={f.tipo_despesa || (f.recorrente ? 'fixa' : 'variavel')} onChange={v => set('tipo_despesa', v)} options={[{ value: 'fixa', label: 'Fixa (todo mês)' }, { value: 'variavel', label: 'Variável' }]} />
-        <Campo label="Departamento" value={f.departamento} onChange={v => set('departamento', v)} options={opts(DEPS_FIN)} />
+        <Campo label="Valor (R$)" type="number" value={f.valor} onChange={v => set('valor', v)} />
+        <Campo label="Vencimento" type="date" value={f.data_vencimento} onChange={v => set('data_vencimento', v)} />
       </div>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, marginBottom: 14 }}><input type="checkbox" checked={!!f.recorrente} onChange={e => set('recorrente', e.target.checked)} /> Conta mensal (ao pagar, cria a do mês seguinte)</label>
+      <SelectComMais label="Fornecedor" value={f.fornecedor_id} onChange={v => set('fornecedor_id', v)} options={fornecedores.filter(x => x.ativo !== false || x.id === f.fornecedor_id).map(x => ({ value: x.id, label: x.nome }))}
+        placeholderNovo="Nome do fornecedor" extraNovo="WhatsApp (opcional)"
+        onCriar={async (nome, telefone) => { const r = await onNovoFornecedor({ nome, telefone }); if (r.id) set('fornecedor_id', r.id); return r; }}
+        ajuda="＋ cadastra o fornecedor aqui mesmo. Os outros dados você completa depois na aba Fornecedores." />
+      <Campo label="Departamento (centro de custo)" value={f.departamento} onChange={v => set('departamento', v)} options={depsAtivos(deps, f.departamento)} />
+      <SelectComMais label="Categoria" value={f.categoria} onChange={v => set('categoria', v)} options={catsDoDep(cats, 'pagar', f.departamento, f.categoria)} placeholderNovo="Nome da nova categoria"
+        onCriar={async (nome) => { const r = await onNovaCategoria('pagar', nome, f.departamento); if (r.chave) set('categoria', r.chave); return r; }}
+        ajuda={f.departamento ? 'A nova categoria fica dentro do departamento escolhido.' : 'Escolha o departamento antes para a categoria nova ficar nele.'} />
+      <Campo label={pago ? 'Forma paga' : 'Forma de pagamento'} value={f.forma} onChange={v => set('forma', v)} options={opts(pago ? FORMAS_CAIXA : FORMAS)} ajuda={pago ? null : AJUDA_CREDIARIO} />
+      <Campo label="Ligada a uma OS (custo do atendimento)" value={f.ordem_servico_id} onChange={v => set('ordem_servico_id', v)} options={os.map(o => ({ value: o.id, label: `${o.numero || 'OS'} — ${clientes.find(c => c.id === o.cliente_id)?.nome || ''}` }))} />
+      <Campo label="Despesa" value={f.tipo_despesa || (f.recorrente ? 'fixa' : 'variavel')} onChange={v => set('tipo_despesa', v)} options={[{ value: 'fixa', label: 'Fixa (todo mês)' }, { value: 'variavel', label: 'Variável' }]} />
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, marginBottom: 14 }}><input type="checkbox" checked={!!f.recorrente} onChange={e => set('recorrente', e.target.checked)} /> Conta mensal (ao dar baixa, cria a do mês seguinte)</label>
       <Campo label="Observações" type="textarea" value={f.observacoes} onChange={v => set('observacoes', v)} />
       <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
         <BtnPrimary onClick={async () => { if (!f.descricao || !n(f.valor)) { setErro('Informe descrição e valor.'); return; } const e = await onSalvar(f); if (e) setErro(e); }}>Salvar</BtnPrimary>
         {onExcluir && <BtnDanger onClick={onExcluir}>Excluir</BtnDanger>}
       </div>
+    </div>
+  );
+}
+
+// Baixa: o que de fato entrou/saiu do caixa, em que dia e por qual forma.
+function FormBaixa({ linha, tipo, titulo, onConfirmar }) {
+  const [f, setF] = useState({ data: hojeISO(), valor: n(linha.valor), forma: linha.forma && linha.forma !== 'crediario' ? linha.forma : '', manterRestante: true, restanteVenc: linha.data_vencimento && linha.data_vencimento > hojeISO() ? linha.data_vencimento : '' });
+  const [erro, setErro] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const set = (k, v) => setF(x => ({ ...x, [k]: v }));
+  const resta = Math.round((n(linha.valor) - n(f.valor)) * 100) / 100;
+  const formasRapidas = ['pix', 'dinheiro', 'cartao', 'cartao_rede', 'transferencia', 'boleto'];
+  return (
+    <div>
+      {erro && <Aviso tipo="erro">{erro}</Aviso>}
+      <div style={{ marginBottom: 14, fontSize: 14 }}><b>{titulo || (tipo === 'pagar' ? 'Conta' : 'Lançamento')}</b><div style={{ color: '#6b7280', fontSize: 13 }}>Valor em aberto: {brl(linha.valor)} · venc. {fmtDate(linha.data_vencimento)}</div></div>
+      <label style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#6b7280', marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 }}>{tipo === 'pagar' ? 'Saiu do caixa por' : 'Entrou no caixa por'}</label>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+        {formasRapidas.map(k => <button key={k} type="button" onClick={() => set('forma', k)} style={{ padding: '6px 12px', borderRadius: 16, fontSize: 13, cursor: 'pointer', border: '1px solid ' + (f.forma === k ? '#111' : '#d1d5db'), background: f.forma === k ? '#111' : '#fff', color: f.forma === k ? '#c4a45a' : '#374151', fontWeight: 600 }}>{FORMAS_CAIXA[k]}</button>)}
+      </div>
+      <Campo label="Ou outra forma" value={formasRapidas.includes(f.forma) ? '' : f.forma} onChange={v => set('forma', v)} options={opts(FORMAS_CAIXA).filter(o => !formasRapidas.includes(o.value))} />
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <Campo label={tipo === 'pagar' ? 'Valor pago (R$)' : 'Valor recebido (R$)'} type="number" value={f.valor} onChange={v => set('valor', v)} />
+        <Campo label="Data" type="date" value={f.data} onChange={v => set('data', v)} />
+      </div>
+      {resta > 0.004 && (
+        <div style={{ background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: 8, padding: 10, marginBottom: 14, fontSize: 13 }}>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={f.manterRestante} onChange={e => set('manterRestante', e.target.checked)} /> Deixar o restante de <b>{brl(resta)}</b> em aberto (crediário)</label>
+          {f.manterRestante ? <div style={{ marginTop: 8 }}><Campo label="Restante vence em" type="date" value={f.restanteVenc} onChange={v => set('restanteVenc', v)} ajuda="Em branco: mantém o vencimento atual." /></div>
+            : <div style={{ color: '#92400e', marginTop: 6 }}>Sem marcar, a conta fecha com {brl(f.valor)} (desconto/abatimento de {brl(resta)}).</div>}
+        </div>)}
+      <BtnPrimary disabled={ocupado} onClick={async () => { setOcupado(true); const e = await onConfirmar(f); setOcupado(false); if (e) setErro(e); }}>{ocupado ? 'Registrando...' : 'Confirmar baixa'}</BtnPrimary>
+    </div>
+  );
+}
+
+// Departamentos do financeiro (centros de custo), cada um com suas categorias de despesa e de receita.
+function GerirDepartamentos({ deps, cats, semTabelas, onMudou, onNovaCategoria, setErro }) {
+  const [novoDep, setNovoDep] = useState('');
+  const [novaCat, setNovaCat] = useState({}); // por departamento: { nome, tipo }
+  const [ocultos, setOcultos] = useState(false);
+  if (semTabelas) return <Aviso tipo="atencao">Para editar departamentos e categorias, falta aplicar a migração 20261211160000 no Supabase. Enquanto isso o financeiro usa as listas padrão.</Aviso>;
+  const exec = async (q) => { const { error } = await q; if (error) { setErro(msgErro(error)); return false; } await onMudou(); return true; };
+  async function criarDep() {
+    const nome = novoDep.trim(); if (!nome) return;
+    let chave = semAcento(nome).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'dep';
+    const base = chave; let i = 2; while (deps.some(d => d.chave === chave)) chave = base + '_' + i++;
+    if (await exec(supabase.from('fin_departamentos').insert({ chave, nome, ordem: deps.length + 1 }))) setNovoDep('');
+  }
+  async function renomearDep(d) { const nome = window.prompt('Novo nome do departamento:', d.nome); if (nome && nome.trim() && nome.trim() !== d.nome) await exec(supabase.from('fin_departamentos').update({ nome: nome.trim() }).eq('chave', d.chave)); }
+  async function renomearCat(c) { const nome = window.prompt('Novo nome da categoria:', c.nome); if (nome && nome.trim() && nome.trim() !== c.nome) await exec(supabase.from('fin_categorias').update({ nome: nome.trim() }).eq('id', c.id)); }
+  async function addCat(dep) {
+    const nc = novaCat[dep || '_'] || {}; if (!(nc.nome || '').trim()) return;
+    const r = await onNovaCategoria(nc.tipo || 'pagar', nc.nome, dep);
+    if (r.erro) { setErro(r.erro); return; }
+    setNovaCat(x => ({ ...x, [dep || '_']: { tipo: nc.tipo } }));
+  }
+  const grupos = [...deps.filter(d => ocultos || d.ativo !== false).map(d => ({ dep: d, chave: d.chave })), { dep: null, chave: null }];
+  const chip = (c) => (
+    <span key={c.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 4px 4px 10px', borderRadius: 14, fontSize: 12, marginRight: 6, marginBottom: 6, background: c.ativo === false ? '#f3f4f6' : (c.tipo === 'pagar' ? '#fef2f2' : '#f0fdf4'), color: c.ativo === false ? '#9ca3af' : '#374151', border: '1px solid ' + (c.tipo === 'pagar' ? '#fecaca' : '#bbf7d0') }}>
+      <span onClick={() => renomearCat(c)} title="Clique para renomear" style={{ cursor: 'pointer', textDecoration: c.ativo === false ? 'line-through' : 'none' }}>{c.nome}</span>
+      <select value={c.departamento || ''} title="Mover para outro departamento" onChange={e => exec(supabase.from('fin_categorias').update({ departamento: e.target.value || null }).eq('id', c.id))} style={{ fontSize: 11, border: 'none', background: 'transparent', color: '#6b7280', maxWidth: 22, cursor: 'pointer' }}>
+        <option value="">Todos os departamentos</option>{deps.map(d => <option key={d.chave} value={d.chave}>{d.nome}</option>)}
+      </select>
+      <button title={c.ativo === false ? 'Reativar' : 'Ocultar (os lançamentos antigos continuam)'} onClick={() => exec(supabase.from('fin_categorias').update({ ativo: c.ativo === false }).eq('id', c.id))} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#9ca3af', fontSize: 13 }}>{c.ativo === false ? '↺' : '×'}</button>
+    </span>);
+  const inp = { padding: '6px 8px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 13 };
+  return (
+    <div>
+      <Card style={{ marginBottom: 12, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <span style={{ fontSize: 13, color: '#6b7280', flex: 1, minWidth: 220 }}>Cada departamento é um centro de custo. As categorias <span style={{ color: '#b91c1c' }}>vermelhas</span> são de despesa e as <span style={{ color: '#15803d' }}>verdes</span> de receita. Clique no nome para renomear, ▾ move de departamento, × oculta.</span>
+        <input value={novoDep} placeholder="Novo departamento" onChange={e => setNovoDep(e.target.value)} onKeyDown={e => e.key === 'Enter' && criarDep()} style={inp} />
+        <BtnPrimary small onClick={criarDep}>+ Departamento</BtnPrimary>
+        <label style={{ fontSize: 12, color: '#6b7280', display: 'flex', gap: 4, alignItems: 'center' }}><input type="checkbox" checked={ocultos} onChange={e => setOcultos(e.target.checked)} /> mostrar ocultos</label>
+      </Card>
+      {grupos.map(({ dep, chave }) => {
+        const k = chave || '_';
+        const lista = cats.filter(c => (c.departamento || null) === chave && (ocultos || c.ativo !== false));
+        const nc = novaCat[k] || {};
+        return (
+          <Card key={k} style={{ marginBottom: 10, opacity: dep && dep.ativo === false ? 0.6 : 1 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
+              {dep ? <b style={{ cursor: 'pointer' }} title="Clique para renomear" onClick={() => renomearDep(dep)}>{dep.nome} ✎</b> : <b>Valem para todos os departamentos</b>}
+              {dep && <BtnSecondary small onClick={() => exec(supabase.from('fin_departamentos').update({ ativo: dep.ativo === false }).eq('chave', dep.chave))}>{dep.ativo === false ? 'Reativar' : 'Ocultar'}</BtnSecondary>}
+            </div>
+            <div>{lista.length ? lista.map(chip) : <span style={{ fontSize: 12, color: '#9ca3af' }}>Nenhuma categoria própria ainda.</span>}</div>
+            <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+              <select value={nc.tipo || 'pagar'} onChange={e => setNovaCat(x => ({ ...x, [k]: { ...nc, tipo: e.target.value } }))} style={inp}><option value="pagar">Despesa</option><option value="receber">Receita</option></select>
+              <input value={nc.nome || ''} placeholder="Nova categoria" onChange={e => setNovaCat(x => ({ ...x, [k]: { ...nc, nome: e.target.value } }))} onKeyDown={e => e.key === 'Enter' && addCat(chave)} style={{ ...inp, flex: 1, minWidth: 160 }} />
+              <BtnSecondary small onClick={() => addCat(chave)}>+ Categoria</BtnSecondary>
+            </div>
+          </Card>);
+      })}
     </div>
   );
 }
@@ -434,7 +644,7 @@ export function FormFornecedor({ inicial, onSalvar }) {
 const DEPS_FIN = { atelie: 'Ateliê', consultoria: 'Consultoria', aluguel: 'Aluguel', textil: 'Têxtil', couture: 'Couture', pret_a_porter: 'Prêt-à-porter', escola: 'Escola', digital: 'Digital', adm: 'Administração' };
 
 // Análise simples do mês: de onde veio o dinheiro, para onde foi, fixas x variáveis, margem das peças e tempo dos atendimentos.
-function AnaliseMes({ mes, receber, pagar, cakto }) {
+function AnaliseMes({ mes, receber, pagar, cakto, rotDeps = DEPS_FIN, rotPagar = CATEGORIAS_PAGAR, rotReceber = CATEGORIAS_RECEBER }) {
   const [orcs, setOrcs] = useState([]);
   const [etapas, setEtapas] = useState([]);
   useEffect(() => {
@@ -482,10 +692,10 @@ function AnaliseMes({ mes, receber, pagar, cakto }) {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
         <Tabela titulo="Receita por forma de pagamento" linhas={[...somaPor(recebidos, r => r.forma, vr, FORMAS), ...(caktoMes.length ? [['Cakto (online)', caktoMes.reduce((t, c) => t + n(c.valor), 0)]] : [])]} />
-        <Tabela titulo="Receita por categoria" linhas={somaPor(recebidos, r => r.categoria, vr, CATEGORIAS_RECEBER)} />
-        <Tabela titulo="Receita por departamento" linhas={somaPor(recebidos, r => r.departamento, vr, DEPS_FIN)} />
-        <Tabela titulo="Despesas por categoria" linhas={somaPor(pagos, p => p.categoria, vr, CATEGORIAS_PAGAR)} />
-        <Tabela titulo="Despesas por departamento" linhas={somaPor(pagos, p => p.departamento, vr, DEPS_FIN)} />
+        <Tabela titulo="Receita por categoria" linhas={somaPor(recebidos, r => r.categoria, vr, rotReceber)} />
+        <Tabela titulo="Receita por departamento" linhas={somaPor(recebidos, r => r.departamento, vr, rotDeps)} />
+        <Tabela titulo="Despesas por categoria" linhas={somaPor(pagos, p => p.categoria, vr, rotPagar)} />
+        <Tabela titulo="Despesas por departamento" linhas={somaPor(pagos, p => p.departamento, vr, rotDeps)} />
         <Tabela titulo="Peças aprovadas no mês: preço, custo e lucro" linhas={orcMes.map(o => [`${o.numero || 'Orç.'} ${o.descricao ? '· ' + o.descricao.slice(0, 30) : ''}`, `${brl(o.preco_final)} · custo ${brl(o.custo_total)} · lucro ${brl(o.lucro_estimado)}`])} />
         <Tabela titulo="Tempo médio por etapa (atendimentos)" linhas={Object.entries(tempo).map(([k, [m, q]]) => [k, `${Math.round(m / q)} min (${q}x)`])} />
       </div>
