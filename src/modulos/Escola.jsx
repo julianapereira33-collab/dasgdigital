@@ -24,7 +24,7 @@ const ST_TURMA = {
   cancelada: { label: 'Cancelada', cor: '#9ca3af' },
 };
 const ST_AULA = { prevista: 'Prevista', a_confirmar: 'A confirmar', realizada: 'Realizada', cancelada: 'Cancelada', reposicao: 'Reposição' };
-const MODALIDADE = { taxa_matricula: 'Taxa de matrícula', particular: 'Aula particular', mensal: 'Mensal', trimestral: 'Trimestre', trimestral_desconto: 'Trimestre −20%', cartao_3x: 'Trimestre 3x', avulso: 'Oficina avulsa', clube: 'Clube da Costureira' };
+const MODALIDADE = { taxa_matricula: 'Taxa de matrícula', particular: 'Aula particular', mensal: 'Mensal', trimestral: 'Trimestre', trimestral_desconto: 'Trimestre −20%', cartao_3x: 'Trimestre 3x', avulso: 'Oficina avulsa' };
 const DESTINO = { grupo_turma: 'Grupo da turma (WhatsApp)', alunas_turma: 'Cada aluna da turma', lista_espera_curso: 'Fila / lista de espera do curso' };
 const brl = (v) => v == null ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const hora = (t) => (t || '').slice(0, 5);

@@ -1,47 +1,56 @@
--- Escola DAS G: 1º workshop "O Universo dos Tecidos" (sábado 09/01/2027, 14h–17h, Maison DAS G, 10 vagas).
--- Preço público R$ 250,00 e preço Clube da Costureira R$ 197,00 (link exclusivo no grupo de WhatsApp do Clube).
--- Na Cakto, crie as duas ofertas com estes nomes exatos para o pagamento casar sozinho (escola_produto_cakto):
---   "Escola DAS G — Workshop O Universo dos Tecidos"          → R$ 250,00
---   "Escola DAS G — Workshop O Universo dos Tecidos (Clube)"  → R$ 197,00
--- Depois cole os links das ofertas em escola_precos.checkout_url (aba Cursos e preços da Escola).
+-- Escola DAS G: a oficina "Tecidos sem mistério" vira o 1º workshop "O Universo dos Tecidos".
+-- Sábado 09/01/2027, 14h–17h, Maison DAS G, 10 vagas. R$ 250,00 na Cakto; membros do Clube da Costureira
+-- pagam R$ 197,00 com um cupom de 3 usos divulgado só no grupo do Clube (mesma oferta, sem preço separado).
+-- Nome da oferta na Cakto (o pagamento casa sozinho por escola_produto_cakto):
+--   "Escola DAS G — Workshop O Universo dos Tecidos"
+-- Mantém o mesmo registro (slug oficina-tecidos-sem-misterio, turma OF-TECIDOS-2027-01): só muda data, valor e nome.
 
--- 1) Nova modalidade de preço: valor especial do Clube da Costureira.
-alter table public.escola_precos drop constraint if exists escola_precos_modalidade_check;
-alter table public.escola_precos add constraint escola_precos_modalidade_check
-  check (modalidade in ('taxa_matricula','particular','mensal','trimestral','trimestral_desconto','cartao_3x','avulso','clube'));
-
--- 2) Curso (workshop), preços, turma e aula.
-insert into public.escola_cursos(slug, nome, tipo, area, descricao, modulos, aulas_por_modulo, duracao_aula_min, conteudo, materiais, ativo, ordem, status_aprovacao, observacoes)
-values ('workshop-universo-dos-tecidos', 'O Universo dos Tecidos', 'workshop', 'costura',
-  'O segredo de uma grande criação começa na escolha do tecido. Encontro único de 3 horas.',
-  1, 1, 180,
-  '["Conhecer os principais tipos de tecidos e suas características","Entender caimento, gramatura e texturas","Escolher o tecido ideal para cada modelo","Evitar erros que comprometem o resultado da peça"]'::jsonb,
-  'Não é preciso levar material.', true, 20, 'aprovado', '1º workshop da DAS G Escola. Arte de divulgação aprovada por Juliana em 12/12/2026.')
+-- 1) Curso: de oficina de 2h para workshop de 3h.
+insert into public.escola_cursos(slug, nome, tipo, area, ordem)
+values ('oficina-tecidos-sem-misterio', 'O Universo dos Tecidos', 'workshop', 'costura', 11)
 on conflict (slug) do nothing;
 
-insert into public.escola_precos(curso_id, modalidade, descricao, valor, cakto_nome, aprovado, observacoes)
-select id, 'avulso', 'Inscrição no workshop (Pix ou cartão)', 250.00, 'Escola DAS G — Workshop O Universo dos Tecidos', true, 'Preço público'
-from public.escola_cursos where slug = 'workshop-universo-dos-tecidos'
-on conflict (curso_id, modalidade) do nothing;
+update public.escola_cursos set
+  nome = 'O Universo dos Tecidos',
+  tipo = 'workshop',
+  descricao = 'O segredo de uma grande criação começa na escolha do tecido. Encontro único de 3 horas.',
+  modulos = 1, aulas_por_modulo = 1, duracao_aula_min = 180,
+  conteudo = '["Conhecer os principais tipos de tecidos e suas características","Entender caimento, gramatura e texturas","Escolher o tecido ideal para cada modelo","Evitar erros que comprometem o resultado da peça"]'::jsonb,
+  materiais = 'Não é preciso levar material.',
+  ativo = true, status_aprovacao = 'aprovado',
+  observacoes = 'Antiga oficina "Tecidos sem mistério". 1º workshop da DAS G Escola, aprovado por Juliana em 12/12/2026. Clube da Costureira: cupom de R$ 53 (3 usos) na Cakto.',
+  updated_at = now()
+where slug = 'oficina-tecidos-sem-misterio';
 
+-- 2) Preço público R$ 250, aprovado, casado com a oferta da Cakto.
 insert into public.escola_precos(curso_id, modalidade, descricao, valor, cakto_nome, aprovado, observacoes)
-select id, 'clube', 'Inscrição Clube da Costureira (link exclusivo do grupo)', 197.00, 'Escola DAS G — Workshop O Universo dos Tecidos (Clube)', true,
-  'Conferir se o telefone da compradora está no grupo do Clube'
-from public.escola_cursos where slug = 'workshop-universo-dos-tecidos'
-on conflict (curso_id, modalidade) do nothing;
+select id, 'avulso', 'Inscrição no workshop (Pix ou cartão)', 250.00, 'Escola DAS G — Workshop O Universo dos Tecidos', true,
+  'Clube da Costureira paga R$ 197 com cupom (3 usos)'
+from public.escola_cursos where slug = 'oficina-tecidos-sem-misterio'
+on conflict (curso_id, modalidade) do update set
+  descricao = excluded.descricao, valor = excluded.valor, cakto_nome = excluded.cakto_nome,
+  aprovado = true, ativo = true, observacoes = excluded.observacoes;
 
-insert into public.escola_turmas(curso_id, codigo, nome, modulo, dia_semana, hora_inicio, hora_fim, data_inicio, data_fim, vagas_min, vagas_max, status, local, observacoes)
-select id, 'WS-TECIDOS-2027-01', 'O Universo dos Tecidos — 09/01/2027', 1, 'sábado', '14:00', '17:00', '2027-01-09', '2027-01-09', 1, 10,
-  'inscricoes_abertas', 'Maison DAS G', 'Turma única do workshop, 10 vagas.'
-from public.escola_cursos where slug = 'workshop-universo-dos-tecidos'
+-- 3) Turma: 09/01/2027, 14h–17h, 10 vagas, inscrições abertas.
+insert into public.escola_turmas(curso_id, codigo, nome)
+select id, 'OF-TECIDOS-2027-01', 'O Universo dos Tecidos — 09/01/2027' from public.escola_cursos where slug = 'oficina-tecidos-sem-misterio'
 on conflict (codigo) do nothing;
 
-insert into public.escola_aulas(turma_id, numero, modulo, titulo, data_hora, duracao_min)
-select t.id, 1, 1, 'O Universo dos Tecidos', '2027-01-09 14:00-03'::timestamptz, 180
-from public.escola_turmas t where t.codigo = 'WS-TECIDOS-2027-01'
-on conflict (turma_id, modulo, numero) do nothing;
+update public.escola_turmas set
+  nome = 'O Universo dos Tecidos — 09/01/2027', dia_semana = 'sábado',
+  hora_inicio = '14:00', hora_fim = '17:00', data_inicio = '2027-01-09', data_fim = '2027-01-09',
+  vagas_min = 1, vagas_max = 10, status = 'inscricoes_abertas', local = 'Maison DAS G',
+  observacoes = 'Turma única do workshop, 10 vagas.', updated_at = now()
+where codigo = 'OF-TECIDOS-2027-01';
 
--- 3) Quem paga direto na Cakto (sem pré-matrícula) cai "sem turma". Para workshops e oficinas com uma única turma aberta
+-- 4) Aula única de 3h.
+insert into public.escola_aulas(turma_id, numero, modulo, titulo, data_hora, duracao_min)
+select id, 1, 1, 'O Universo dos Tecidos', '2027-01-09 14:00-03'::timestamptz, 180
+from public.escola_turmas where codigo = 'OF-TECIDOS-2027-01'
+on conflict (turma_id, modulo, numero) do update set
+  titulo = excluded.titulo, data_hora = excluded.data_hora, duracao_min = excluded.duracao_min, status = 'prevista', lembrete_enviado_em = null;
+
+-- 5) Quem paga direto na Cakto (sem pré-matrícula) cai "sem turma". Para workshops e oficinas com uma única turma aberta
 --    e vaga livre, aloca na turma sozinho, para a boas-vindas e o lembrete da véspera saírem sem intervenção.
 create or replace function public.escola_alocar_turma_unica_trg()
 returns trigger language plpgsql security definer set search_path to 'public' as $$
