@@ -4,6 +4,7 @@ import { enviarWhatsApp, whatsappConfigurado } from '../lib/whatsapp.js';
 import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Drawer, Campo, Aviso, erroDeSchema, fmtDate, fmtDateTime } from './ui.jsx';
 import { TODAS_PERGUNTAS, respostaLegivel } from './quizConsultoria.js';
 import Upsell from './Upsell.jsx';
+import InfoprodutosVendas from './InfoprodutosVendas.jsx';
 
 // Gestão dos infoprodutos (Raio X do Estilo, Minha Paleta): catálogo, banco de clientes, respostas,
 // o que foi gerado, entregas e remarketing. Os funis (quiz + n8n) gravam aqui pela função infoproduto_registrar().
@@ -128,10 +129,10 @@ export default function Infoprodutos({ clientes = [], onRecarregar, onNavegar })
   return (
     <div>
       <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 4 }}>Infoprodutos</h1>
-      <p style={{ color: '#6b7280', fontSize: 13, marginBottom: 16 }}>Raio X do Estilo e Minha Paleta: clientes, respostas, o que foi gerado, entregas e remarketing. Os funis gravam aqui automaticamente.</p>
+      <p style={{ color: '#6b7280', fontSize: 13, marginBottom: 16 }}>Raio X do Estilo, Minha Paleta, Atlas e Fique Magra: vendas e origem, clientes, respostas, entregas e remarketing. Os funis e a Cakto gravam aqui automaticamente.</p>
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
       <TabBar active={aba} onChange={setAba} tabs={[
-        { id: 'produtos', label: 'Produtos' }, { id: 'clientes', label: 'Clientes', count: 0 }, { id: 'respostas', label: 'Respostas e resultado' },
+        { id: 'produtos', label: 'Produtos' }, { id: 'vendas', label: 'Vendas e origem' }, { id: 'clientes', label: 'Clientes', count: 0 }, { id: 'respostas', label: 'Respostas e resultado' },
         { id: 'entregas', label: 'Entregas', count: aEntregar.length }, { id: 'remarketing', label: 'Remarketing', count: remk.length },
       ]} />
 
@@ -152,6 +153,8 @@ export default function Infoprodutos({ clientes = [], onRecarregar, onNavegar })
             </Card>); })}
         </div>
       )}
+
+      {aba === 'vendas' && <InfoprodutosVendas produtos={produtos} lista={lista} />}
 
       {aba === 'clientes' && (
         <Card>
