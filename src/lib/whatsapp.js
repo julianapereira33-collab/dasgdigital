@@ -11,21 +11,31 @@ export function normalizarTelefone(tel) {
   return '55' + n;
 }
 
+// Grupos de WhatsApp que aparecem na Central de Atendimento (aba Grupos).
+// O n8n ("Roteador Evolution" e "CRM Envia WhatsApp") tem a mesma lista: para incluir outro grupo, mude nos três lugares.
+export const GRUPOS_CENTRAL = {
+  '120363400347680396@g.us': 'CLUBE - DAS G',
+  '120363420294171396@g.us': 'Clube da Costura',
+};
+export const ehGrupo = (id) => /@g\.us$/.test(String(id || ''));
+export const nomeGrupo = (id) => GRUPOS_CENTRAL[id] || 'Grupo';
+
 export function whatsappConfigurado() {
   return !!import.meta.env.VITE_N8N_ENVIAR_URL;
 }
 
 // Retorna { ok:true } ou { ok:false, erro:'texto pra mostrar' }
-export async function enviarWhatsApp({ telefone, nome, mensagem }) {
+export async function enviarWhatsApp({ telefone, nome, mensagem, autor }) {
   const url = import.meta.env.VITE_N8N_ENVIAR_URL;
   if (!url) return { ok: false, erro: 'Envio de WhatsApp ainda não configurado (falta VITE_N8N_ENVIAR_URL na Vercel).' };
-  const phone = normalizarTelefone(telefone);
+  // Grupo: o JID vai como está (só os grupos de GRUPOS_CENTRAL são aceitos pelo n8n).
+  const phone = ehGrupo(telefone) ? telefone : normalizarTelefone(telefone);
   if (!phone) return { ok: false, erro: 'Cliente sem telefone cadastrado.' };
   try {
     const r = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-dasg-secret': import.meta.env.VITE_N8N_ENVIAR_SECRET || '' },
-      body: JSON.stringify({ phone, nome: nome || '', mensagem }),
+      body: JSON.stringify({ phone, nome: nome || '', mensagem, ...(autor ? { autor } : {}) }),
     });
     if (!r.ok) return { ok: false, erro: r.status === 500 ? 'Não foi possível enviar: confira se o telefone tem WhatsApp (DDD + 9 dígitos). Se estiver certo, o WhatsApp da Das G pode estar desconectado.' : 'O n8n recusou o envio (HTTP ' + r.status + ').' };
     return { ok: true };

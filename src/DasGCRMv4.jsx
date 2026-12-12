@@ -42,6 +42,7 @@ import AgendaTarefas, { DEPARTAMENTOS as DEPARTAMENTOS_AGENDA } from './modulos/
 import Clientes from './modulos/Clientes.jsx';
 import Consultoria from './modulos/Consultoria.jsx';
 import { criarAtividadeDaEtapa } from './lib/api.js';
+import { nomeGrupo } from './lib/whatsapp.js';
 
 const N8N_WEBHOOK_CADASTRO_URL = import.meta.env.VITE_N8N_WEBHOOK_CADASTRO_URL;
 
@@ -1112,9 +1113,10 @@ export default function DasGCRM() {
       const porTelefone = {};
       for (const m of msgs || []) {
         if (!porTelefone[m.phone]) {
+          const grupo = m.canal === 'whatsapp_grupo';
           porTelefone[m.phone] = {
-            id: m.phone, nome: m.nome || m.phone, telefone: m.phone,
-            ultima_msg: m.mensagem, ultima_em: m.created_at, tempo: tempoRelativo(m.created_at),
+            id: m.phone, nome: grupo ? nomeGrupo(m.phone) : (m.nome || m.phone), telefone: m.phone, grupo,
+            ultima_msg: grupo && m.nome ? `${m.nome}: ${m.mensagem}` : m.mensagem, ultima_em: m.created_at, tempo: tempoRelativo(m.created_at),
             nao_lidas: 0, status: 'lead_novo', canal: m.canal || 'whatsapp',
             julia_ativa: statusPorTelefone[m.phone] !== false, ultima_dir: m.direcao, temperatura: tempPorTelefone[m.phone] || null,
           };
