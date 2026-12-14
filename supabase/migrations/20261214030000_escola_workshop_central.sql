@@ -7,7 +7,7 @@ insert into public.links_venda(grupo, titulo, url, mensagem, ordem)
 select v.grupo, v.titulo, v.url, v.mensagem, v.ordem from (values
   ('Escola', 'Workshop O Universo dos Tecidos — inscrição (R$ 250)', 'https://pay.cakto.com.br/3eothq4_1456486',
    'Garanta a sua vaga no Workshop O Universo dos Tecidos: sábado, 09/01, das 14h às 17h, na Maison DAS G. Apenas 10 vagas.', 1),
-  ('Escola', 'Workshop O Universo dos Tecidos — link do Clube da Costureira (só no grupo)', 'https://dasgdigital-crm.vercel.app/?clube=workshop-tecidos',
+  ('Escola', 'Workshop O Universo dos Tecidos — link do Clube da Costureira (só no grupo)', 'https://crm.dasgcouture.com.br/?clube=workshop-tecidos',
    'Link exclusivo do Clube: abre o pagamento com o valor do lote do Clube que estiver valendo. Não divulgar fora do grupo.', 2)
 ) as v(grupo, titulo, url, mensagem, ordem)
 where not exists (select 1 from public.links_venda l where l.titulo = v.titulo);
