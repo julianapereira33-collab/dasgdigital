@@ -4,6 +4,7 @@ import { TOTAL_ETAPAS } from '../lib/etapas.js';
 import { calcularAlertas } from './FluxoPainel.jsx';
 import { finLiberada } from './PortaoFinanceira.jsx';
 import { Card, NomeCliente, useFichaCliente } from './ui.jsx';
+import CampanhasAds from './CampanhasAds.jsx';
 
 // Tela Hoje: o que precisa da Juliana agora, a agenda do dia e o dinheiro do dia. Só texto, sem ícones.
 const hojeISO = () => new Date().toLocaleDateString('sv-SE');
@@ -200,6 +201,8 @@ export default function Hoje({ email = '', conversas = [], agenda = [], tarefas 
           <button type="button" style={st.link} onClick={() => onNavegar('financeiro')}>Abrir Financeiro</button>
         </Card>
       </div>
+
+      <div style={{ marginTop: 16 }}><CampanhasAds /></div>
     </div>
   );
 }

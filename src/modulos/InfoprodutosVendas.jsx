@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import { Card, Badge, Aviso, erroDeSchema, fmtDateTime } from './ui.jsx';
+import CampanhasAds from './CampanhasAds.jsx';
 
 // Aba "Vendas e origem" dos infoprodutos: pedidos da Cakto (view infoprodutos_vendas), situação,
 // de onde veio cada venda (anúncio/utm, parceira B2B, afiliada Cakto) e o vínculo com serviço
@@ -108,6 +109,8 @@ export default function InfoprodutosVendas({ produtos = [], lista = [] }) {
             <span>{o}</span><span>{s.vendas} venda(s) · {brl(s.receita)}</span>
           </div>))}
       </Card>
+
+      <CampanhasAds periodo={periodo} vendas={vendas} />
 
       <Card>
         <div style={{ fontWeight: 700, marginBottom: 8 }}>Pedidos ({noPeriodo.length})</div>
