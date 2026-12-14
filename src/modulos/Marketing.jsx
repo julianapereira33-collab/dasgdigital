@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import { ROTULO_ETAPA } from '../lib/api.js';
 import { ConteudoEtapa, Midia, STATUS_MKT, carregarConteudo, excluirConteudo } from './Conteudo.jsx';
-import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, Aviso, fmtDateTime, erroDeSchema } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, Aviso, fmtDateTime, erroDeSchema, NomeCliente } from './ui.jsx';
 
 // Central de Marketing: todo o material (fotos, vídeos, gravações) registrado nas etapas de cada OS,
 // organizado por OS e por etapa, com o status de edição. Funciona no celular (envio pela câmera ou galeria).
@@ -81,7 +81,7 @@ export default function Marketing({ os, clientes }) {
               return (
                 <Card key={o.id} onClick={() => setOsId(o.id)} style={{ cursor: 'pointer', padding: 10 }}>
                   {capa ? <Midia a={capa} url={dados.urls[capa.caminho]} altura={120} /> : <div style={{ height: 120, background: '#f3f4f6', borderRadius: 6, textAlign: 'center', lineHeight: '120px', color: '#9ca3af' }}>{l.length} arquivo(s)</div>}
-                  <div style={{ fontWeight: 700, fontSize: 14, marginTop: 6 }}>{o.numero} · {nomeCli(o.cliente_id)}</div>
+                  <div style={{ fontWeight: 700, fontSize: 14, marginTop: 6 }}>{o.numero} · <NomeCliente id={o.cliente_id} /></div>
                   <div style={{ fontSize: 12, color: '#6b7280' }}>{l.length} arquivo(s) · {l.filter(a => ['aprovado', 'publicado'].includes(a.marketing_status)).length} aprovado/publicado</div>
                 </Card>
               );
@@ -93,7 +93,7 @@ export default function Marketing({ os, clientes }) {
       {osSel && (
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-            <h2 style={{ fontSize: 17, fontWeight: 700 }}>{osSel.numero} · {nomeCli(osSel.cliente_id)}</h2>
+            <h2 style={{ fontSize: 17, fontWeight: 700 }}>{osSel.numero} · <NomeCliente id={osSel.cliente_id} /></h2>
             <BtnSecondary small onClick={() => setOsId('')}>← Voltar</BtnSecondary>
           </div>
           <Card style={{ marginBottom: 14, background: '#fffdf7' }}>

@@ -11,7 +11,7 @@ import Provas from './Provas.jsx';
 import Criacao from './Criacao.jsx';
 import Consultoria from './Consultoria.jsx';
 import { TIPOS_ATENDIMENTO } from './tiposAtendimento.js';
-import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Aviso, Drawer, fmtDate, fmtDateTime, erroDeSchema } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Aviso, Drawer, fmtDate, fmtDateTime, erroDeSchema, NomeCliente } from './ui.jsx';
 
 // Ordem de Serviço: acompanha toda a confecção, do pedido à entrega, com as etapas de um ateliê.
 const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -293,7 +293,7 @@ export default function OrdemServico({ os, clientes, colaboradores = [], osFocoI
           <Card style={{ marginBottom: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
               <div>
-                <div style={{ fontSize: 18, fontWeight: 700 }}>{osSel.numero} · {cli?.nome}</div>
+                <div style={{ fontSize: 18, fontWeight: 700 }}>{osSel.numero} · <NomeCliente cliente={cli} /></div>
                 <div style={{ fontSize: 13, color: '#6b7280' }}>{osSel.descricao || osSel.servico || '—'}{osSel.ocasiao ? ' · ' + osSel.ocasiao : ''}</div>
               </div>
               <label style={{ fontSize: 11, color: '#6b7280' }}>Etapa do fluxo<br />
@@ -415,7 +415,7 @@ export default function OrdemServico({ os, clientes, colaboradores = [], osFocoI
                 </div></Card>
               <Card><h3 style={{ fontWeight: 700, marginBottom: 8 }}>Cliente</h3>
                 <div style={{ fontSize: 13, lineHeight: 1.9 }}>
-                  <div>{cli?.nome} · {cli?.telefone || 'sem telefone'}</div>
+                  <div><NomeCliente cliente={cli} /> · {cli?.telefone || 'sem telefone'}</div>
                   <div>{resumo.arquivos} arquivo(s) nesta OS</div>
                   <div>{link('Ficha da cliente', 'clientes')}</div>
                 </div></Card>

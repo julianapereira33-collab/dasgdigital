@@ -6,7 +6,7 @@ import { QUIZ_SECOES, secoesParaBriefing, PERGUNTAS_ANTIGAS, respostaLegivel, li
 import { AnexosVistos } from './AnexosQuiz.jsx';
 import { abrirChamadaWhatsApp } from '../lib/whatsapp.js';
 import EnviarImagens from './EnviarImagens.jsx';
-import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Campo, Aviso, fmtDate, fmtDateTime, erroDeSchema } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Campo, Aviso, fmtDate, fmtDateTime, erroDeSchema, NomeCliente } from './ui.jsx';
 import Arquivos from './Arquivos.jsx';
 import PlanilhaMateriais from './PlanilhaMateriais.jsx';
 import LinksServicos from './LinksServicos.jsx';
@@ -164,7 +164,7 @@ export default function Consultoria({ clientes, os, quizEnvios, onRecarregar, on
                   const c = clientes.find(x => x.id === o.cliente_id); const q = quizDaOS(o); const [rot, cor] = rotuloQuiz(q);
                   return (
                     <tr key={o.id} style={{ borderBottom: '1px solid #f3f4f6', background: i % 2 ? '#fafafa' : '#fff' }}>
-                      <td style={{ padding: '12px 14px', fontWeight: 600 }}>{c?.nome || '—'}<div style={{ fontSize: 12, color: '#9ca3af', fontWeight: 400 }}>{c?.telefone}</div></td>
+                      <td style={{ padding: '12px 14px', fontWeight: 600 }}><NomeCliente cliente={c} fallback="—" /><div style={{ fontSize: 12, color: '#9ca3af', fontWeight: 400 }}>{c?.telefone}</div></td>
                       <td style={{ padding: '12px 14px', fontSize: 13 }}>{o.numero || 'OS'}<div style={{ fontSize: 12, color: '#6b7280' }}>{ROTULO_ETAPA[o.status] || o.status}{o.data_evento ? ' · evento ' + fmtDate(o.data_evento) : ''}</div></td>
                       <td style={{ padding: '12px 14px' }}><Badge label={rot} color={cor} />{q?.respondido_em && <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 3 }}>{fmtDateTime(q.respondido_em)}</div>}</td>
                       <td style={{ padding: '12px 14px' }}>
@@ -185,7 +185,7 @@ export default function Consultoria({ clientes, os, quizEnvios, onRecarregar, on
           {verBriefing && (
             <Card style={{ position: 'sticky', top: 16, maxHeight: '80vh', overflowY: 'auto' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-                <div><b>{verBriefing.c?.nome}</b><div style={{ fontSize: 12, color: '#9ca3af' }}>Briefing do quiz · {fmtDateTime(verBriefing.q.respondido_em)}</div></div>
+                <div><b><NomeCliente cliente={verBriefing.c} /></b><div style={{ fontSize: 12, color: '#9ca3af' }}>Briefing do quiz · {fmtDateTime(verBriefing.q.respondido_em)}</div></div>
                 <button onClick={() => setVerBriefing(null)} style={{ border: 'none', background: 'none', fontSize: 20, cursor: 'pointer' }}>×</button>
               </div>
               <BriefingQuiz respostas={verBriefing.q.respostas} />
@@ -245,7 +245,7 @@ export default function Consultoria({ clientes, os, quizEnvios, onRecarregar, on
               <div>
                 <Card style={{ marginBottom: 14 }}>
                   <div style={{ textAlign: 'center', marginBottom: 14 }}>
-                    <div style={{ fontWeight: 700, fontSize: 18 }}>{cli?.nome || '—'}</div>
+                    <div style={{ fontWeight: 700, fontSize: 18 }}><NomeCliente cliente={cli} fallback="—" zap={false} /></div>
                     {cli?.apelido && <div style={{ fontSize: 13, color: '#6b7280' }}>"{cli.apelido}"</div>}
                     <div style={{ marginTop: 6 }}><Badge label={'Quiz: ' + rotuloQuiz(quizSel)[0]} color={rotuloQuiz(quizSel)[1]} /></div>
                   </div>

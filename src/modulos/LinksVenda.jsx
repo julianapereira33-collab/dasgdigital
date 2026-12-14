@@ -10,6 +10,7 @@ const PAGINAS_SITE = [
   { titulo: 'Serviços (todos)', url: `${SITE}/servicos` },
   { titulo: 'Ateliê', url: `${SITE}/atelie` },
   { titulo: 'Escola DAS G', url: `${SITE}/escola` },
+  { titulo: 'Workshop O Universo dos Tecidos (página de venda, R$ 250)', url: `https://www.dasgcouture.com.br/escola/workshop-tecidos` },
   { titulo: 'Loja', url: `${SITE}/loja` },
 ];
 const GRUPOS = ['Quizzes', 'Infoprodutos', 'Checkouts', 'Serviços', 'Páginas de venda', 'Escola', 'Outros'];

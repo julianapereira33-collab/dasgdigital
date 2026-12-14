@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
-import { Aviso } from './ui.jsx';
+import { Aviso, NomeCliente } from './ui.jsx';
 import { faltasFiscais, docDe, comDoc } from '../lib/fiscal.js';
 
 // "Dados para nota" do pedido de venda: tudo que a NF-e pede além dos itens (padrão Bling).
@@ -110,9 +110,9 @@ export default function DadosNotaPedido({ nota, onChange, cliente, clienteEdit, 
       <div style={sec}>Cliente (destinatário da nota)</div>
       {!cliente && <div style={{ fontSize: 13, color: '#9ca3af' }}>Escolha a cliente na aba Itens.</div>}
       {cliente && ce && <>
-        {!onClienteEdit && <div style={{ fontSize: 12, color: '#6b7280', marginBottom: 6 }}>{cliente.nome}{docDe(cliente) ? ' · ' + docDe(cliente) : ''}{cliente.cidade ? ` · ${cliente.cidade}/${cliente.uf || ''}` : ''}</div>}
+        {!onClienteEdit && <div style={{ fontSize: 12, color: '#6b7280', marginBottom: 6 }}><NomeCliente cliente={cliente} />{docDe(cliente) ? ' · ' + docDe(cliente) : ''}{cliente.cidade ? ` · ${cliente.cidade}/${cliente.uf || ''}` : ''}</div>}
         {onClienteEdit && <>
-          <div style={{ fontSize: 12, color: '#6b7280', margin: '-2px 0 8px' }}><b>{cliente.nome}</b> — o que você corrigir aqui também atualiza o cadastro dela.</div>
+          <div style={{ fontSize: 12, color: '#6b7280', margin: '-2px 0 8px' }}><b><NomeCliente cliente={cliente} /></b> — o que você corrigir aqui também atualiza o cadastro dela.</div>
           <div style={grade('110px 1fr 1fr 1fr')}>
             <L t="Pessoa"><select value={ce.tipo_pessoa || 'F'} onChange={setC('tipo_pessoa')} style={inp}><option value="F">Física</option><option value="J">Jurídica</option><option value="E">Estrangeira</option></select></L>
             <L t={pj ? 'CNPJ' : 'CPF'}><input value={ce.doc || ''} onChange={setC('doc')} style={inp} /></L>

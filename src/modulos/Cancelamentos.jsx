@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Card, Badge, BtnPrimary, BtnSecondary, Campo, Aviso } from './ui.jsx';
+import { Card, Badge, BtnPrimary, BtnSecondary, Campo, Aviso, NomeCliente } from './ui.jsx';
 
 // Motivo de cancelamento de eventos: registro, indicadores e lista para remarketing.
 // Fica em uma linha das observações do evento (não exige coluna nova no banco).
@@ -106,7 +106,7 @@ export function RelatorioCancelamentos({ agenda, clientes, tipos, onAbrir }) {
           <Card key={x.a.id} style={{ padding: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 700 }}>{x.cliente?.nome || 'Sem cliente'} <span style={{ fontWeight: 400, color: '#6b7280' }}>· {tipos[x.a.tipo]?.label || x.a.tipo} de {dataBR(x.a.data_hora)}</span></div>
+                <div style={{ fontWeight: 700 }}><NomeCliente cliente={x.cliente} fallback="Sem cliente" zap={false} /> <span style={{ fontWeight: 400, color: '#6b7280' }}>· {tipos[x.a.tipo]?.label || x.a.tipo} de {dataBR(x.a.data_hora)}</span></div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0' }}><Badge label={x.motivo} color={x.c ? '#b45309' : '#6b7280'} />{x.recuperada && <Badge label="Reagendou" color="#16a34a" />}{x.c?.retomar && <Badge label={'Retomar em ' + x.c.retomar.split('-').reverse().join('/')} color="#3b82f6" />}</div>
                 {x.c?.obs && <div style={{ fontSize: 13, color: '#374151' }}>{x.c.obs}</div>}
               </div>

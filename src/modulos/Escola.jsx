@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
-import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Drawer, Campo, Aviso, SeletorCliente, erroDeSchema, fmtDate, fmtDateTime } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Drawer, Campo, Aviso, SeletorCliente, erroDeSchema, fmtDate, fmtDateTime, NomeCliente } from './ui.jsx';
 
 // Escola de Moda & Costura (Plano Mestre 2027, cap. 07): cursos, preços, turmas, aulas, matrículas e pagamentos.
 // Tabelas escola_*. O pagamento da Cakto confirma a matrícula sozinho (cakto_registrar → escola_registrar_pagamento)
@@ -120,10 +120,34 @@ export default function Escola({ clientes = [], onRecarregar }) {
     await carregar(); return true;
   };
 
+  // Troca rápida de status (listas de Pré-matrículas, Matrículas e turma). Ao voltar para fila/cancelar, o banco apaga as cobranças não pagas.
+  const EFETIVAS = ['aguardando_pagamento', 'matriculada', 'cursando', 'concluida'];
+  const mudarStatus = async (m, novo) => {
+    if (!novo || novo === m.status) return;
+    const nome = cliente(m.cliente_id)?.nome || 'a aluna';
+    const de = ST_MAT[m.status]?.label || m.status, para = ST_MAT[novo]?.label || novo;
+    let aviso = `Mudar ${nome} de "${de}" para "${para}"?`;
+    if (['aguardando_pagamento', 'matriculada', 'cursando'].includes(m.status) && ['interessada', 'pre_matricula', 'lista_espera', 'cancelada'].includes(novo))
+      aviso += '\n\nAs cobranças em aberto dessa matrícula serão apagadas (as já pagas ficam).';
+    if (!confirm(aviso)) return;
+    const patch = { status: novo };
+    if (['matriculada', 'cursando'].includes(novo) && !m.pago_em) patch.pago_em = new Date().toISOString();
+    if (novo === 'cancelada') { const mot = prompt('Motivo do cancelamento (opcional):') ; patch.motivo_cancelamento = mot || null; }
+    await exec(() => supabase.from('escola_matriculas').update(patch).eq('id', m.id), `${nome}: agora ${para}.`);
+  };
+  const SeletorStatus = ({ m }) => {
+    const st = ST_MAT[m.status] || {};
+    return (
+      <select value={m.status} disabled={ocupado} onClick={e => e.stopPropagation()} onChange={e => mudarStatus(m, e.target.value)} title="Mudar status"
+        style={{ padding: '4px 8px', borderRadius: 20, border: `1px solid ${(st.cor || '#6b7280')}66`, background: (st.cor || '#6b7280') + '18', color: st.cor || '#374151', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+        {opts(ST_MAT).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>);
+  };
+
   if (pendente) return <Aviso tipo="atencao">As tabelas da Escola ainda não existem neste banco (migração escola_estrutura).</Aviso>;
 
   const turmasCurso = d.turmas.filter(t => t.status !== 'cancelada');
-  const matsFiltradas = d.mats.filter(m => (!filtro || m.status === filtro) && (!busca.trim() || [cliente(m.cliente_id)?.nome, cliente(m.cliente_id)?.telefone].some(v => (v || '').toLowerCase().includes(busca.trim().toLowerCase()))));
+  const matsFiltradas = d.mats.filter(m => (filtro === 'todas' ? true : filtro ? m.status === filtro : EFETIVAS.includes(m.status)) && (!busca.trim() || [cliente(m.cliente_id)?.nome, cliente(m.cliente_id)?.telefone].some(v => (v || '').toLowerCase().includes(busca.trim().toLowerCase()))));
 
   return (
     <div>
@@ -150,7 +174,7 @@ export default function Escola({ clientes = [], onRecarregar }) {
       <TabBar active={aba} onChange={setAba} tabs={[
         { id: 'fila', label: 'Pré-matrículas', count: d.mats.filter(m => ['interessada', 'pre_matricula', 'lista_espera'].includes(m.status)).length },
         { id: 'turmas', label: 'Turmas', count: d.turmas.length },
-        { id: 'matriculas', label: 'Matrículas', count: d.mats.filter(m => !['cancelada', 'concluida'].includes(m.status)).length },
+        { id: 'matriculas', label: 'Matrículas', count: d.mats.filter(m => ['aguardando_pagamento', 'matriculada', 'cursando'].includes(m.status)).length },
         { id: 'cursos', label: 'Cursos e preços' },
         { id: 'pagamentos', label: 'Pagamentos', count: d.pags.length },
         ...(fase2 ? [
@@ -173,10 +197,10 @@ export default function Escola({ clientes = [], onRecarregar }) {
                   return (
                     <div key={m.id} onClick={() => setMatSel({ ...m })} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '7px 0', borderTop: '1px solid #f3f4f6', cursor: 'pointer', fontSize: 13, flexWrap: 'wrap' }}>
                       <div style={{ width: 26, color: '#9ca3af' }}>{i + 1}º</div>
-                      <div style={{ flex: 1, minWidth: 200 }}><b>{cl?.nome || 'Cliente'}</b> <span style={{ color: '#9ca3af' }}>{cl?.telefone || ''}</span>
+                      <div style={{ flex: 1, minWidth: 200 }}><b><NomeCliente cliente={cl} fallback="Cliente" /></b> <span style={{ color: '#9ca3af' }}>{cl?.telefone || ''}</span>
                         <div style={{ color: '#6b7280', fontSize: 12 }}>{[m.preferencia_horario && 'prefere ' + m.preferencia_horario, m.experiencia, m.tem_maquina === true ? 'tem máquina' : m.tem_maquina === false ? 'sem máquina' : null, m.origem, fmtDate(m.created_at)].filter(Boolean).join(' · ')}</div></div>
                       {m.turma_id && <span style={{ fontSize: 12, color: '#6b7280' }}>{turma(m.turma_id)?.nome}</span>}
-                      <Badge label={st.label || m.status} color={st.cor} />
+                      <SeletorStatus m={m} />
                     </div>);
                 })}
               </Card>);
@@ -206,7 +230,7 @@ export default function Escola({ clientes = [], onRecarregar }) {
             {linhas.length === 0 && <div style={{ color: '#9ca3af', fontSize: 14 }}>Nenhuma cobrança aqui. Elas são criadas quando a aluna é chamada para pagar ou matriculada.</div>}
             {linhas.map(p => (
               <div key={p.id}>
-                <div style={{ fontSize: 13, fontWeight: 600, marginTop: 6, cursor: 'pointer' }} onClick={() => { const m = d.mats.find(x => x.id === p.escola_matricula_id); if (m) setMatSel({ ...m }); }}>{cliente(p.cliente_id)?.nome || '—'}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, marginTop: 6, cursor: 'pointer' }} onClick={() => { const m = d.mats.find(x => x.id === p.escola_matricula_id); if (m) setMatSel({ ...m }); }}><NomeCliente id={p.cliente_id} fallback="—" /></div>
                 <ParcelaLinha p={p} ocupado={ocupado} onBaixar={baixar} onEstornar={estornar} />
               </div>))}
           </Card>);
@@ -236,37 +260,72 @@ export default function Escola({ clientes = [], onRecarregar }) {
           {d.certs.map(c => (
             <div key={c.id} style={{ display: 'flex', gap: 12, padding: '8px 0', borderBottom: '1px solid #f3f4f6', fontSize: 13, alignItems: 'center', flexWrap: 'wrap', opacity: c.cancelado ? 0.5 : 1 }}>
               <div style={{ width: 130, fontFamily: 'monospace' }}>{c.codigo}</div>
-              <div style={{ flex: 1, minWidth: 200 }}><b>{c.nome_aluna}</b> · {c.curso_nome} · {c.carga_horaria_h}h · {c.frequencia_pct != null ? c.frequencia_pct + '% presença' : 'emitido manualmente'}</div>
+              <div style={{ flex: 1, minWidth: 200 }}><b><NomeCliente id={c.cliente_id} nome={c.nome_aluna} /></b> · {c.curso_nome} · {c.carga_horaria_h}h · {c.frequencia_pct != null ? c.frequencia_pct + '% presença' : 'emitido manualmente'}</div>
               <div>{fmtDate(c.data_conclusao)}</div>
               <BtnSecondary small onClick={() => imprimirCertificado(c)}>Imprimir / PDF</BtnSecondary>
             </div>))}
         </Card>)}
 
-      {aba === 'turmas' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 14 }}>
-          {d.turmas.map(t => {
-            const o = ocup(t.id); const st = ST_TURMA[t.status] || {};
-            const pct = Math.min(100, Math.round(100 * (o.matriculadas || 0) / (t.vagas_max || 1)));
-            return (
-              <Card key={t.id} onClick={() => setTurmaSel(t)} style={{ cursor: 'pointer' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                  <div style={{ fontWeight: 700 }}>{t.nome}</div><Badge label={st.label || t.status} color={st.cor} />
-                </div>
-                <div style={{ fontSize: 13, color: '#6b7280', margin: '6px 0' }}>{curso(t.curso_id)?.nome} · {t.dia_semana} {hora(t.hora_inicio)}–{hora(t.hora_fim)} · início {fmtDate(t.data_inicio)}</div>
-                <div style={{ height: 8, background: '#f3f4f6', borderRadius: 4, overflow: 'hidden' }}><div style={{ width: pct + '%', height: '100%', background: o.atingiu_minimo ? '#16a34a' : '#c4a45a' }} /></div>
-                <div style={{ fontSize: 12, color: '#374151', marginTop: 6 }}>
-                  {o.matriculadas || 0} matriculadas de {t.vagas_max} (mín. {t.vagas_min}) · {o.reservas || 0} reservas · {o.vagas_livres ?? t.vagas_max} vagas livres{o.lista_espera ? ` · ${o.lista_espera} na espera` : ''}
-                </div>
-              </Card>);
-          })}
-        </div>)}
+      {aba === 'turmas' && (() => {
+        const ABERTAS = ['inscricoes_abertas', 'confirmada', 'em_andamento'];
+        const cont = (tid, sts) => d.mats.filter(m => m.turma_id === tid && sts.includes(m.status)).length;
+        const ordenar = (a, b) => (a.data_inicio || '9999').localeCompare(b.data_inicio || '9999');
+        const grupos = [
+          { id: 'abertas', titulo: 'Inscrições abertas', lista: d.turmas.filter(t => ABERTAS.includes(t.status)).sort(ordenar), aberta: true },
+          { id: 'proximas', titulo: 'Próximas turmas (inscrições fechadas)', lista: d.turmas.filter(t => t.status === 'planejada').sort(ordenar) },
+          { id: 'passadas', titulo: 'Encerradas e canceladas', lista: d.turmas.filter(t => ['encerrada', 'cancelada'].includes(t.status)).sort((a, b) => ordenar(b, a)) },
+        ];
+        const cols = 'minmax(200px,2.4fr) 90px 120px 150px repeat(5, 78px) 90px';
+        const th = { fontSize: 11, color: '#6b7280', textTransform: 'uppercase', letterSpacing: 0.4, fontWeight: 600 };
+        const num = { textAlign: 'right' };
+        const Cab = () => (
+          <div style={{ display: 'grid', gridTemplateColumns: cols, gap: 8, padding: '8px 12px', borderBottom: '1px solid #e5e7eb', ...th }}>
+            <span>Turma</span><span>Início</span><span>Horário</span><span>Status</span>
+            <span style={num}>Pré-matr.</span><span style={num}>A pagar</span><span style={num}>Matric.</span><span style={num}>Vagas livres</span><span style={num}>Espera</span><span />
+          </div>);
+        const Linha = ({ t, aberta }) => {
+          const o = ocup(t.id); const st = ST_TURMA[t.status] || {};
+          const cel = { fontWeight: aberta ? 700 : 400 };
+          return (
+            <div onClick={aberta ? () => setTurmaSel(t) : undefined} title={aberta ? 'Abrir turma' : 'Inscrições fechadas'}
+              style={{ display: 'grid', gridTemplateColumns: cols, gap: 8, alignItems: 'center', padding: '10px 12px', borderBottom: '1px solid #f3f4f6', fontSize: 13,
+                cursor: aberta ? 'pointer' : 'default', color: aberta ? '#111827' : '#9ca3af', background: aberta ? '#fff' : '#fafafa' }}
+              onMouseEnter={e => { if (aberta) e.currentTarget.style.background = '#fbf8f1'; }} onMouseLeave={e => { if (aberta) e.currentTarget.style.background = '#fff'; }}>
+              <span style={cel}>{t.nome}<div style={{ fontSize: 12, fontWeight: 400, color: aberta ? '#6b7280' : '#b0b4bb' }}>{curso(t.curso_id)?.nome}</div></span>
+              <span style={cel}>{fmtDate(t.data_inicio)}</span>
+              <span style={cel}>{t.dia_semana} {hora(t.hora_inicio)}–{hora(t.hora_fim)}</span>
+              <span><Badge label={st.label || t.status} color={aberta ? st.cor : '#9ca3af'} /></span>
+              <span style={{ ...num, ...cel }}>{cont(t.id, ['interessada', 'pre_matricula'])}</span>
+              <span style={{ ...num, ...cel }}>{cont(t.id, ['aguardando_pagamento'])}</span>
+              <span style={{ ...num, ...cel, color: aberta ? '#16a34a' : undefined }}>{o.matriculadas || 0}/{t.vagas_max}</span>
+              <span style={{ ...num, ...cel }}>{o.vagas_livres ?? t.vagas_max}</span>
+              <span style={{ ...num, ...cel }}>{o.lista_espera || 0}</span>
+              <span style={{ textAlign: 'right' }}>{!aberta && <button onClick={(e) => { e.stopPropagation(); setTurmaSel(t); }} title="Editar a turma (por exemplo, abrir as inscrições)"
+                style={{ background: 'none', border: '1px solid #e5e7eb', borderRadius: 6, padding: '3px 8px', fontSize: 11, color: '#6b7280', cursor: 'pointer' }}>Gerenciar</button>}</span>
+            </div>);
+        };
+        return (
+          <div>
+            {grupos.map(g => g.lista.length > 0 && (
+              <Card key={g.id} style={{ padding: 0, marginBottom: 14, overflowX: 'auto' }}>
+                {g.id === 'passadas' ? (
+                  <details><summary style={{ padding: '12px 14px', cursor: 'pointer', fontWeight: 600, color: '#6b7280' }}>{g.titulo} ({g.lista.length})</summary>
+                    <div style={{ minWidth: 980 }}><Cab />{g.lista.map(t => <Linha key={t.id} t={t} aberta={false} />)}</div></details>
+                ) : (<>
+                  <div style={{ padding: '12px 14px', fontWeight: 700, color: g.aberta ? '#111827' : '#6b7280' }}>{g.titulo} ({g.lista.length})</div>
+                  <div style={{ minWidth: 980 }}><Cab />{g.lista.map(t => <Linha key={t.id} t={t} aberta={!!g.aberta} />)}</div>
+                </>)}
+              </Card>))}
+            {d.turmas.length === 0 && <Card><div style={{ color: '#9ca3af', fontSize: 14 }}>Nenhuma turma cadastrada.</div></Card>}
+          </div>);
+      })()}
 
       {aba === 'matriculas' && (
         <Card>
           <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
             <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar aluna..." style={{ padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 6, flex: 1, minWidth: 200 }} />
             <select value={filtro} onChange={e => setFiltro(e.target.value)} style={{ padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 6 }}>
-              <option value="">Todos os status</option>{opts(ST_MAT).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              <option value="">Matrículas (a pagar, matriculadas, cursando, concluídas)</option><option value="todas">Todas, inclusive pré-matrículas e canceladas</option>{opts(ST_MAT).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>
           {matsFiltradas.length === 0 && <div style={{ color: '#9ca3af', fontSize: 14 }}>Nenhuma matrícula ainda.</div>}
@@ -275,11 +334,11 @@ export default function Escola({ clientes = [], onRecarregar }) {
             return (
               <div key={m.id} onClick={() => setMatSel({ ...m })} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #f3f4f6', cursor: 'pointer', flexWrap: 'wrap' }}>
                 <div style={{ flex: 1, minWidth: 220 }}>
-                  <div style={{ fontWeight: 600 }}>{c?.nome || 'Cliente'} <span style={{ color: '#9ca3af', fontWeight: 400, fontSize: 12 }}>{c?.telefone || ''}</span></div>
+                  <div style={{ fontWeight: 600 }}><NomeCliente cliente={c} fallback="Cliente" /> <span style={{ color: '#9ca3af', fontWeight: 400, fontSize: 12 }}>{c?.telefone || ''}</span></div>
                   <div style={{ fontSize: 12, color: '#6b7280' }}>{curso(m.curso_id)?.nome} · {turma(m.turma_id)?.nome || 'sem turma'} · {MODALIDADE[m.modalidade] || m.modalidade || '—'} · {fmtDate(m.created_at)} · {m.origem || ''}</div>
                 </div>
                 <div style={{ fontSize: 13, fontWeight: 600 }}>{brl(m.valor_primeiro_pagamento)}</div>
-                <Badge label={st.label || m.status} color={st.cor} />
+                <SeletorStatus m={m} />
               </div>);
           })}
         </Card>)}
@@ -327,7 +386,7 @@ export default function Escola({ clientes = [], onRecarregar }) {
           {d.pags.map(p => (
             <div key={p.id} style={{ display: 'flex', gap: 12, padding: '8px 0', borderBottom: '1px solid #f3f4f6', fontSize: 13, flexWrap: 'wrap' }}>
               <div style={{ width: 130 }}>{fmtDateTime(p.pago_em)}</div>
-              <div style={{ flex: 1, minWidth: 200 }}><b>{cliente(p.cliente_id)?.nome || '—'}</b> · {p.produto}</div>
+              <div style={{ flex: 1, minWidth: 200 }}><b><NomeCliente id={p.cliente_id} fallback="—" /></b> · {p.produto}</div>
               <div>{p.referencia === 'mensalidade' ? 'Mensalidade' : p.referencia === 'primeiro_pagamento' ? '1º pagamento' : 'Sem matrícula'}</div>
               <div style={{ fontWeight: 700, width: 100, textAlign: 'right' }}>{brl(p.valor)}</div>
             </div>))}
@@ -338,7 +397,7 @@ export default function Escola({ clientes = [], onRecarregar }) {
           mats={d.mats.filter(m => m.turma_id === turmaSel.id && m.status !== 'cancelada')} cliente={cliente} ocupado={ocupado}
           onSalvarTurma={async (patch) => { if (await exec(() => supabase.from('escola_turmas').update(patch).eq('id', turmaSel.id), 'Turma salva.')) setTurmaSel(s => ({ ...s, ...patch })); }}
           onSalvarAula={(id, patch) => exec(() => supabase.from('escola_aulas').update(patch).eq('id', id), 'Aula salva.')}
-          onAbrirMat={(m) => { setTurmaSel(null); setMatSel({ ...m }); }} fase2={fase2} finDe={finDe} freqDe={freqDe} pres={d.pres} onChamada={salvarChamada}
+          onAbrirMat={(m) => { setTurmaSel(null); setMatSel({ ...m }); }} seletor={(m) => <SeletorStatus m={m} />} fase2={fase2} finDe={finDe} freqDe={freqDe} pres={d.pres} onChamada={salvarChamada}
           filaCurso={d.mats.filter(m => m.curso_id === turmaSel.curso_id && ['interessada', 'pre_matricula', 'lista_espera'].includes(m.status) && (!m.turma_id || m.turma_id === turmaSel.id)).length}
           onFechar={async () => {
             if (!confirm('Fechar a turma? As primeiras da fila (até completar as vagas) recebem o link para pagar a matrícula; as demais ficam na lista de espera.')) return;
@@ -355,6 +414,7 @@ export default function Escola({ clientes = [], onRecarregar }) {
         {matSel && (
           <div>
             <Campo label="Aluna" readonly value={`${cliente(matSel.cliente_id)?.nome || ''} ${cliente(matSel.cliente_id)?.telefone || ''}`} />
+            {cliente(matSel.cliente_id) && <div style={{ margin: '-8px 0 14px', fontSize: 13 }}><NomeCliente id={matSel.cliente_id} nome="Abrir cadastro da aluna" /></div>}
             <Campo label="Curso" readonly value={curso(matSel.curso_id)?.nome} />
             <Campo label="Turma" value={matSel.turma_id || ''} onChange={v => setMatSel({ ...matSel, turma_id: v || null })}
               options={turmasCurso.filter(t => t.curso_id === matSel.curso_id).map(t => ({ value: t.id, label: `${t.nome} (${ocup(t.id).vagas_livres ?? '?'} vagas)` }))} />
@@ -511,7 +571,7 @@ function PrecoLinha({ p, titulo, onSalvar }) {
     </div>);
 }
 
-function TurmaDetalhe({ t, curso, aulas, mats, cliente, ocupado, onSalvarTurma, onSalvarAula, onAbrirMat, fase2, filaCurso, onFechar, finDe, freqDe, pres = [], onChamada }) {
+function TurmaDetalhe({ t, curso, aulas, mats, cliente, ocupado, onSalvarTurma, onSalvarAula, onAbrirMat, seletor, fase2, filaCurso, onFechar, finDe, freqDe, pres = [], onChamada }) {
   const ativas = mats.filter(m => ['matriculada', 'cursando', 'concluida'].includes(m.status));
   const [f, setF] = useState({ status: t.status, vagas_min: t.vagas_min, vagas_max: t.vagas_max, local: t.local || '', observacoes: t.observacoes || '', whatsapp_grupo_id: t.whatsapp_grupo_id || '', whatsapp_grupo_link: t.whatsapp_grupo_link || '', carga_horaria_h: t.carga_horaria_h ?? '' });
   return (
@@ -552,7 +612,7 @@ function TurmaDetalhe({ t, curso, aulas, mats, cliente, ocupado, onSalvarTurma, 
         const f = fase2 ? finDe(m.id) : null; const fr = fase2 ? freqDe(m) : null;
         return (
           <div key={m.id} onClick={() => onAbrirMat(m)} style={{ display: 'grid', gridTemplateColumns: fase2 ? 'minmax(140px,2fr) repeat(4, 1fr)' : '1fr auto', gap: 6, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid #f3f4f6', cursor: 'pointer', fontSize: 13 }}>
-            <span><b>{cliente(m.cliente_id)?.nome || 'Cliente'}</b><br /><Badge label={ST_MAT[m.status]?.label || m.status} color={ST_MAT[m.status]?.cor} /></span>
+            <span><b><NomeCliente id={m.cliente_id} fallback="Cliente" /></b><br />{seletor ? seletor(m) : <Badge label={ST_MAT[m.status]?.label || m.status} color={ST_MAT[m.status]?.cor} />}</span>
             {fase2 ? (<>
               <span style={{ textAlign: 'right', color: '#16a34a' }}>{brl(f.pago)}</span>
               <span style={{ textAlign: 'right' }}>{brl(f.aberto)}</span>

@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabaseClient.js';
 import { TOTAL_ETAPAS } from '../lib/etapas.js';
 import { calcularAlertas } from './FluxoPainel.jsx';
 import { finLiberada } from './PortaoFinanceira.jsx';
-import { Card } from './ui.jsx';
+import { Card, NomeCliente, useFichaCliente } from './ui.jsx';
 
 // Tela Hoje: o que precisa da Juliana agora, a agenda do dia e o dinheiro do dia. Só texto, sem ícones.
 const hojeISO = () => new Date().toLocaleDateString('sv-SE');
@@ -28,6 +28,7 @@ export default function Hoje({ email = '', conversas = [], agenda = [], tarefas 
   const liberado = finLiberada();
   const hoje = hojeISO();
   const nomeCliente = (id) => clientes.find(c => c.id === id)?.nome || '';
+  const ficha = useFichaCliente();
 
   useEffect(() => {
     if (!liberado) return;
@@ -114,7 +115,7 @@ export default function Hoje({ email = '', conversas = [], agenda = [], tarefas 
     if (q.length < 2) return [];
     const dig = soDigitos(q);
     const cli = clientes.filter(c => (c.nome || '').toLowerCase().includes(q) || (dig.length >= 4 && soDigitos(c.telefone).includes(dig)) || (c.instagram || '').toLowerCase().includes(q.replace(/^@/, '')))
-      .slice(0, 6).map(c => ({ chave: 'cl' + c.id, texto: c.nome, sub: `Cliente · ${c.telefone || 'sem telefone'}`, ir: () => onNavegar('clientes') }));
+      .slice(0, 6).map(c => ({ chave: 'cl' + c.id, texto: c.nome, sub: `Cliente · ${c.telefone || 'sem telefone'}`, ir: () => (ficha?.abrirCliente ? ficha.abrirCliente(c.id) : onNavegar('clientes')) }));
     const ords = os.filter(o => (o.numero || '').toLowerCase().includes(q) || nomeCliente(o.cliente_id).toLowerCase().includes(q))
       .slice(0, 6).map(o => ({ chave: 'os' + o.id, texto: `${o.numero || 'OS'} · ${nomeCliente(o.cliente_id)}`, sub: 'Ordem de serviço', ir: () => onAbrirOS(o.id) }));
     return [...cli, ...ords];
@@ -173,11 +174,11 @@ export default function Hoje({ email = '', conversas = [], agenda = [], tarefas 
           <h3 style={st.titulo}>Agenda de hoje</h3>
           {bloqueiosHoje.map(t => <Linha key={'b' + t.id} item={{ texto: `${t.hora.slice(0, 5)}${t.hora_fim ? '–' + t.hora_fim.slice(0, 5) : ''} · ${t.titulo} (bloqueado)`, sub: t.responsavel || 'Tarefa com horário', ir: () => onNavegar('agenda') }} />)}
           {doDia.length ? doDia.map(a => (
-            <Linha key={a.id} item={{ texto: `${hora(a.data_hora)} · ${a.titulo || a.tipo || 'Compromisso'}`, sub: [nomeCliente(a.cliente_id), a.local].filter(Boolean).join(' · '), ir: () => onNavegar('agenda') }} />
+            <Linha key={a.id} item={{ texto: `${hora(a.data_hora)} · ${a.titulo || a.tipo || 'Compromisso'}`, sub: <>{nomeCliente(a.cliente_id) && <NomeCliente id={a.cliente_id} />}{nomeCliente(a.cliente_id) && a.local ? ' · ' : ''}{a.local || ''}</>, ir: () => onNavegar('agenda') }} />
           )) : !bloqueiosHoje.length && <div style={st.vazio}>Nenhum compromisso hoje.</div>}
           {tarefasHoje.length > 0 && <>
             <h3 style={{ ...st.titulo, marginTop: 16 }}>Tarefas do dia</h3>
-            {tarefasHoje.map(t => <Linha key={t.id} item={{ texto: t.titulo, sub: [t.responsavel, nomeCliente(t.cliente_id)].filter(Boolean).join(' · '), ir: () => onNavegar('notas') }} />)}
+            {tarefasHoje.map(t => <Linha key={t.id} item={{ texto: t.titulo, sub: <>{t.responsavel || ''}{t.responsavel && nomeCliente(t.cliente_id) ? ' · ' : ''}{nomeCliente(t.cliente_id) && <NomeCliente id={t.cliente_id} />}</>, ir: () => onNavegar('notas') }} />)}
           </>}
           {notasHoje.length > 0 && <>
             <h3 style={{ ...st.titulo, marginTop: 16 }}>Minhas notas do dia</h3>
