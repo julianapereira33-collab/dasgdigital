@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
-import { enviarWhatsApp, whatsappConfigurado } from '../lib/whatsapp.js';
+import { enviarWhatsApp, whatsappConfigurado, ehGrupo } from '../lib/whatsapp.js';
 import { enviarMeta, metaConfigurado } from '../lib/meta.js';
 import { converterLead } from '../lib/api.js';
 import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Drawer, Campo, Aviso, fmtDate, erroDeSchema, NomeCliente } from './ui.jsx';
@@ -20,8 +20,10 @@ const CANAIS = [
 ];
 // Marketplaces: quando um fluxo do n8n gravar perguntas com canal = 'mercadolivre', 'shopee' etc., a aba aparece sozinha.
 const MARKETPLACES = { mercadolivre: 'Mercado Livre', shopee: 'Shopee', amazon: 'Amazon', magalu: 'Magalu', shein: 'Shein', elo7: 'Elo7' };
-const iconeCanal = (id) => CANAIS.find(c => c.id === (id || 'whatsapp')) || { id, nome: MARKETPLACES[id] || id, cor: '#9a7a2c', icone: '' };
-const STATUS_CONVERSA = { lead_novo: ['Lead novo', '#f59e0b'], cliente: ['Cliente', '#16a34a'], lead: ['Lead', '#6366f1'] };
+// Grupos de WhatsApp (Clube DAS G, Clube da Costura): gravados pelo n8n com canal = 'whatsapp_grupo'.
+const CANAL_GRUPOS = { id: 'whatsapp_grupo', nome: 'Grupos', cor: '#128C7E', icone: '' };
+const iconeCanal = (id) => CANAIS.find(c => c.id === (id || 'whatsapp')) || (id === CANAL_GRUPOS.id ? CANAL_GRUPOS : { id, nome: MARKETPLACES[id] || id, cor: '#9a7a2c', icone: '' });
+const STATUS_CONVERSA = { lead_novo: ['Lead novo', '#f59e0b'], cliente: ['Cliente', '#16a34a'], lead: ['Lead', '#6366f1'], grupo: ['Grupo', '#128C7E'] };
 const STATUS_LEAD = { novo: ['Novo', '#f59e0b'], qualificando: ['Qualificando', '#6366f1'], convertido: ['Convertido', '#22c55e'], perdido: ['Perdido', '#6b7280'] };
 const CATEGORIAS_BASE = [
   ['servicos_precos', 'Serviços e preços'], ['horarios_endereco', 'Horários e endereço'], ['pagamento', 'Formas de pagamento'],
@@ -61,6 +63,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
   useEffect(() => { setInstrucoes(promptPrincipal?.conteudo || ''); }, [promptPrincipal?.conteudo]);
 
   const statusDe = (c) => {
+    if (c.grupo || ehGrupo(c.telefone)) return 'grupo';
     if (clientes.some(x => mesmoTel(x.telefone, c.telefone))) return 'cliente';
     if (leads.some(l => mesmoTel(l.telefone, c.telefone) && l.status !== 'perdido')) return 'lead';
     return 'lead_novo';
@@ -68,6 +71,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
   // Funil da conversa: atendimento marcado = lead convertido; sem atendimento e parada há dias = declinou.
   const TEMPS = { quente: ['· quente', 'Quente', '#dc2626'], morno: ['· morno', 'Morno', '#d97706'], frio: ['· frio', 'Frio', '#2563eb'], declinou: ['· declinou', 'Declinou', '#6b7280'] };
   const funilDe = (c) => {
+    if (c.grupo || ehGrupo(c.telefone)) return { marcado: false, temp: null, aguardaHumano: false, grupo: true };
     const cli = clientes.find(x => mesmoTel(x.telefone, c.telefone));
     const marcado = !!cli && agenda.some(a => a.cliente_id === cli.id && a.status !== 'cancelado' && (a.departamento || 'clientes') === 'clientes');
     const dias = c.ultima_em ? (Date.now() - new Date(c.ultima_em).getTime()) / 86400000 : 99;
@@ -79,7 +83,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
   const conversasCanal = useMemo(() => (canalSel === 'todos' ? conversas : conversas.filter(c => (c.canal || 'whatsapp') === canalSel)), [conversas, canalSel]);
   const convsFiltradas = conversasCanal.filter(c => {
     const s = statusDe(c);
-    if (filtro === 'leads') return s !== 'cliente';
+    if (filtro === 'leads') return s === 'lead' || s === 'lead_novo';
     if (filtro === 'clientes') return s === 'cliente';
     if (filtro === 'sem_resposta') return c.nao_lidas > 0;
     const f = funilDe(c);
@@ -124,13 +128,14 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
     if (!msg || !convSel?.telefone || enviando) return;
     setEnviando(true); setErro('');
     const ehMeta = ['instagram', 'facebook'].includes(convSel.canal);
+    const grupo = ehGrupo(convSel.telefone);
     const r = ehMeta
       ? await enviarMeta({ phone: convSel.telefone, nome: convSel.nome, mensagem: msg, tipo: alvoComentario ? 'comentario' : 'mensagem', ref_id: alvoComentario?.ref_id || null })
-      : await enviarWhatsApp({ telefone: convSel.telefone, nome: convSel.nome, mensagem: msg });
+      : await enviarWhatsApp({ telefone: convSel.telefone, nome: convSel.nome, mensagem: msg, autor: grupo ? 'DAS G (CRM)' : undefined });
     setEnviando(false);
     if (!r.ok) { setErro(r.erro + ' A mensagem continua no campo.'); return; }
     setTexto(''); setAlvoComentario(null);
-    if (!ehMeta) setJuliaAtiva(false);
+    if (!ehMeta && !grupo) setJuliaAtiva(false);
   }
 
   // ───── leads ─────
@@ -248,7 +253,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
         <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: 20 }}>
           <div>
             <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-              {[{ id: 'todos', nome: 'Todas', cor: '#111' }, ...CANAIS, ...[...new Set(conversas.map(x => x.canal).filter(id => id && !CANAIS.some(c => c.id === id)))].map(iconeCanal)].map(c => {
+              {[{ id: 'todos', nome: 'Todas', cor: '#111' }, ...CANAIS, CANAL_GRUPOS, ...[...new Set(conversas.map(x => x.canal).filter(id => id && id !== CANAL_GRUPOS.id && !CANAIS.some(c => c.id === id)))].map(iconeCanal)].map(c => {
                 const n = c.id === 'todos' ? conversas.length : conversas.filter(x => (x.canal || 'whatsapp') === c.id).length;
                 return <button key={c.id} onClick={() => { setCanalSel(c.id); setConvSel(null); }} style={{ flex: '1 1 70px', padding: '7px 4px', border: 'none', borderRadius: 6, fontWeight: 600, fontSize: 12, cursor: 'pointer', background: canalSel === c.id ? c.cor : '#f3f4f6', color: canalSel === c.id ? '#fff' : '#374151' }}>{c.nome}{n > 0 ? ` (${n})` : ''}</button>;
               })}
@@ -264,7 +269,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
                 return (
                   <div key={c.id} onClick={() => { setConvSel(c); setErro(''); setTexto(''); }} style={{ padding: '12px 14px', cursor: 'pointer', borderBottom: i < convsFiltradas.length - 1 ? '1px solid #f3f4f6' : 'none', background: convSel?.id === c.id ? '#fef9f0' : '#fff' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
-                      <span style={{ fontWeight: 700, fontSize: 14 }}>{c.nome}{canalSel === 'todos' && <span style={{ marginLeft: 6, fontWeight: 400, fontSize: 12, color: '#6b7280' }}>· {iconeCanal(c.canal).nome}</span>}{(() => { const f = funilDe(c); return f.temp ? <span title={'Lead ' + TEMPS[f.temp][1].toLowerCase()} style={{ marginLeft: 6 }}>{TEMPS[f.temp][0]}</span> : <span title="Atendimento marcado (lead convertido)" style={{ marginLeft: 6, fontWeight: 400, color: '#16a34a' }}>· cliente</span>; })()}</span>
+                      <span style={{ fontWeight: 700, fontSize: 14 }}>{c.nome}{canalSel === 'todos' && <span style={{ marginLeft: 6, fontWeight: 400, fontSize: 12, color: '#6b7280' }}>· {iconeCanal(c.canal).nome}</span>}{(() => { const f = funilDe(c); if (f.grupo) return null; return f.temp ? <span title={'Lead ' + TEMPS[f.temp][1].toLowerCase()} style={{ marginLeft: 6 }}>{TEMPS[f.temp][0]}</span> : <span title="Atendimento marcado (lead convertido)" style={{ marginLeft: 6, fontWeight: 400, color: '#16a34a' }}>· cliente</span>; })()}</span>
                       <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                         <span style={{ fontSize: 11, color: '#9ca3af' }} title={c.ultima_em ? dataCurta(c.ultima_em) + ' ' + hora(c.ultima_em) : ''}>{c.ultima_em ? dataCurta(c.ultima_em) + ' · ' + hora(c.ultima_em) : c.tempo}</span>
                         {c.nao_lidas > 0 && <span style={{ background: '#c4a45a', color: '#fff', borderRadius: 10, padding: '1px 7px', fontSize: 11, fontWeight: 700 }}>{c.nao_lidas}</span>}
@@ -282,7 +287,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
               })}
               {convsFiltradas.length === 0 && (
                 <div style={{ padding: 24, textAlign: 'center', color: '#9ca3af', fontSize: 13 }}>
-                  {['whatsapp', 'todos'].includes(canalSel) ? 'Nenhuma conversa neste filtro.' : <>Nenhuma conversa de {iconeCanal(canalSel).nome} ainda. <br /><button onClick={() => setAba('canais')} style={{ marginTop: 8, border: 'none', background: 'none', color: '#c4a45a', textDecoration: 'underline', cursor: 'pointer' }}>Ver como conectar</button></>}
+                  {canalSel === CANAL_GRUPOS.id ? 'Nenhuma mensagem dos grupos ainda. Assim que alguém escrever no Clube DAS G ou no Clube da Costura, a conversa aparece aqui.' : ['whatsapp', 'todos'].includes(canalSel) ? 'Nenhuma conversa neste filtro.' : <>Nenhuma conversa de {iconeCanal(canalSel).nome} ainda. <br /><button onClick={() => setAba('canais')} style={{ marginTop: 8, border: 'none', background: 'none', color: '#c4a45a', textDecoration: 'underline', cursor: 'pointer' }}>Ver como conectar</button></>}
                 </div>
               )}
             </div>
@@ -295,10 +300,10 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
               <Card>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14, gap: 10, flexWrap: 'wrap' }}>
                   <div>
-                    <h3 style={{ fontSize: 18, fontWeight: 700 }}>{(() => { const cli = clientes.find(x => mesmoTel(x.telefone, convSel.telefone)); return cli ? <NomeCliente cliente={cli} nome={convSel.nome || cli.nome} zap={false} /> : convSel.nome; })()} <span style={{ fontSize: 13, fontWeight: 400, color: "#6b7280" }}>· {iconeCanal(convSel.canal).nome}</span></h3>
-                    <div style={{ color: '#6b7280', fontSize: 13 }}>{convSel.telefone}</div>
+                    <h3 style={{ fontSize: 18, fontWeight: 700 }}>{(() => { const cli = !ehGrupo(convSel.telefone) && clientes.find(x => mesmoTel(x.telefone, convSel.telefone)); return cli ? <NomeCliente cliente={cli} nome={convSel.nome || cli.nome} zap={false} /> : convSel.nome; })()} <span style={{ fontSize: 13, fontWeight: 400, color: "#6b7280" }}>· {iconeCanal(convSel.canal).nome}</span></h3>
+                    <div style={{ color: '#6b7280', fontSize: 13 }}>{ehGrupo(convSel.telefone) ? 'Grupo de WhatsApp · o que for enviado aqui vai para todas as participantes' : convSel.telefone}</div>
                   </div>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  {!ehGrupo(convSel.telefone) && <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     {!funilDe(convSel).marcado && <select value={convSel.temperatura || ''} onChange={e => mudarTemperatura(e.target.value)} title="Temperatura do lead (vazio = automática)" style={{ padding: '6px 8px', borderRadius: 20, border: '1px solid #e5e7eb', fontSize: 12 }}>
                       <option value="">{TEMPS[funilDe(convSel).temp]?.[0]} Automática</option>
                       {Object.entries(TEMPS).map(([k, t]) => <option key={k} value={k}>{t[0]} {t[1]}</option>)}
@@ -308,7 +313,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
                     {statusDe(convSel) === 'lead_novo' && <BtnSecondary small onClick={() => leadDaConversa(convSel)}>Abrir atendimento</BtnSecondary>}
                     {statusDe(convSel) === 'lead' && <BtnPrimary small disabled={ocupado} onClick={() => virarCliente(leads.find(l => mesmoTel(l.telefone, convSel.telefone)))}>Virar cliente + abrir OS</BtnPrimary>}
                     {statusDe(convSel) === 'cliente' && <BtnSecondary small onClick={() => onNavegar?.('agenda')}>Agendar</BtnSecondary>}
-                  </div>
+                  </div>}
                 </div>
 
                 <div style={{ background: '#f9fafb', borderRadius: 8, padding: 14, minHeight: 220, maxHeight: '45vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -317,7 +322,8 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
                     <React.Fragment key={m.id}>
                     {(i === 0 || dataCurta(mensagens[i - 1].created_at) !== dataCurta(m.created_at)) && <div style={{ alignSelf: 'center', fontSize: 11, color: '#6b7280', background: '#e5e7eb', borderRadius: 10, padding: '2px 10px', margin: '4px 0', textTransform: 'capitalize' }}>{dataDia(m.created_at)}</div>}
                     <div style={{ alignSelf: m.direcao === 'in' ? 'flex-start' : 'flex-end', background: m.direcao === 'in' ? '#fff' : (m.direcao === 'out_humano' ? '#fef3c7' : '#dcfce7'), border: '1px solid #e5e7eb', borderRadius: 10, padding: '8px 12px', maxWidth: '80%', fontSize: 13, whiteSpace: 'pre-wrap' }}>
-                      {m.direcao !== 'in' && <div style={{ fontSize: 10, fontWeight: 700, color: '#6b7280', marginBottom: 2 }}>{m.direcao === 'out_humano' ? 'Você' : 'Júlia (IA)'}</div>}
+                      {m.direcao !== 'in' && <div style={{ fontSize: 10, fontWeight: 700, color: '#6b7280', marginBottom: 2 }}>{m.canal === 'whatsapp_grupo' ? (m.nome || 'DAS G') : m.direcao === 'out_humano' ? 'Você' : 'Júlia (IA)'}</div>}
+                      {m.direcao === 'in' && m.canal === 'whatsapp_grupo' && <div style={{ fontSize: 11, fontWeight: 700, color: '#128C7E', marginBottom: 2 }}>{m.nome || 'Participante'}{m.post_id && <span style={{ fontWeight: 400, color: '#9ca3af' }}> · {m.post_id}</span>}</div>}
                       {m.mensagem}
                       {m.direcao === 'in' && m.tipo === 'comentario' && m.ref_id && (
                         <div><button onClick={() => setAlvoComentario(m)} style={{ marginTop: 4, border: 'none', background: 'none', padding: 0, color: '#c4a45a', fontSize: 11, fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>Responder este comentário</button></div>
@@ -329,7 +335,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
                   <div ref={fimRef} />
                 </div>
 
-                {(convSel.canal || 'whatsapp') === 'whatsapp' ? (
+                {['whatsapp', 'whatsapp_grupo'].includes(convSel.canal || 'whatsapp') ? (
                   <>
                     {!whatsappConfigurado() && <Aviso tipo="atencao">Envio ainda não configurado: falta <b>VITE_N8N_ENVIAR_URL</b> (e <b>VITE_N8N_ENVIAR_SECRET</b>) na Vercel. Veja o passo a passo no fim da conversa com o Claude.</Aviso>}
                     {mostrarAtalhos && (
@@ -343,7 +349,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
                       <BtnSecondary small onClick={() => setMostrarAtalhos(v => !v)}>Respostas</BtnSecondary>
                       <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={2} disabled={enviando}
                         onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviarMensagem(); } }}
-                        placeholder="Digite a resposta (Enter envia, Shift+Enter quebra linha). A Júlia pausa ao enviar."
+                        placeholder={ehGrupo(convSel.telefone) ? 'Mensagem para o grupo (Enter envia, Shift+Enter quebra linha). Todas as participantes vão ver.' : 'Digite a resposta (Enter envia, Shift+Enter quebra linha). A Júlia pausa ao enviar.'}
                         style={{ flex: 1, padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 14, fontFamily: 'inherit', resize: 'vertical' }} />
                       <BtnPrimary small onClick={enviarMensagem} disabled={enviando || !texto.trim()}>{enviando ? 'Enviando...' : 'Enviar'}</BtnPrimary>
                     </div>
