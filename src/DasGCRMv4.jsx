@@ -40,6 +40,7 @@ import Infoprodutos from './modulos/Infoprodutos.jsx';
 import Escola from './modulos/Escola.jsx';
 import AgendaTarefas, { DEPARTAMENTOS as DEPARTAMENTOS_AGENDA } from './modulos/AgendaTarefas.jsx';
 import Clientes from './modulos/Clientes.jsx';
+import { ProvedorFichaCliente, NomeCliente } from './modulos/ui.jsx';
 import Consultoria from './modulos/Consultoria.jsx';
 import { criarAtividadeDaEtapa } from './lib/api.js';
 
@@ -899,7 +900,7 @@ function FeedbackMod({ feedbacks, clientes, os }) {
           <Card key={f.id} style={{ marginBottom: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
               <div>
-                <div style={{ fontWeight: 700 }}>{cli?.nome}</div>
+                <div style={{ fontWeight: 700 }}><NomeCliente cliente={cli} /></div>
                 <div style={{ fontSize: 13, color: '#6b7280' }}>{fmtDate(f.data_resposta)}</div>
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
@@ -989,6 +990,11 @@ export default function DasGCRM() {
   const [abaAgenda, setAbaAgenda] = useState({ aba: null, tick: 0 });
   const navegar = (pg, opcoes) => { if (pg === 'atendimentos' && opcoes?.novo) setFocoAt(f => ({ ...f, novo: f.novo + 1 })); if (pg === 'agenda') setAbaAgenda(a => ({ aba: opcoes?.aba || null, tick: a.tick + 1 })); setPagina(pg); };
   const abrirCom = (pagina, clienteId) => { setFoco(f => ({ clienteId, tick: f.tick + 1 })); setPagina(pagina); };
+  // Ficha da cliente aberta por cima de qualquer tela (clique no nome da cliente/aluna)
+  const [fichaCli, setFichaCli] = useState({ id: null, tick: 0 });
+  const abrirFichaCliente = (id) => { if (id) setFichaCli(f => ({ id, tick: f.tick + 1 })); };
+  const fecharFichaCliente = () => setFichaCli(f => ({ ...f, id: null }));
+  const saindoDaFicha = (fn) => (...args) => { fecharFichaCliente(); return fn(...args); };
   const [chatAberto, setChatAberto] = useState(false);
   const [clientes, setClientes] = useState([]);
   const [os, setOs] = useState([]);
@@ -1356,7 +1362,7 @@ export default function DasGCRM() {
   }
 
   return (
-    <>
+    <ProvedorFichaCliente value={{ clientes, abrirCliente: abrirFichaCliente }}>
       <style>{css}</style>
       <div style={{ minHeight: '100vh', background: '#f9fafb' }}>
         <MenuTopo grupos={GRUPOS} pagina={pagina} onNavegar={setPagina} logo={`data:image/jpeg;base64,${LOGO_B64}`} email={session.user.email} onSair={() => supabase.auth.signOut()} onDuvidas={() => setChatAberto(true)} />
@@ -1368,7 +1374,10 @@ export default function DasGCRM() {
         onSalvar={async (ids) => { const { error } = await supabase.auth.updateUser({ data: { roleta: ids } }); if (error) throw error; }} />
       <AcoesRapidas tipo={rapido.tipo} inicial={rapido.inicial} clientes={clientes} os={os} colaboradores={colaboradores} email={session.user.email} onFechar={() => setRapido({ tipo: null, inicial: {} })} onSalvo={() => recarregar()} />
       <AssistenteChat aberto={chatAberto} onFechar={() => setChatAberto(false)} contexto={`Tela atual do CRM: ${(nav.find(n => n.id === pagina) || {}).label || pagina}. ${os.filter(o => o.status_idx < TOTAL_ETAPAS).length} OS abertas, ${clientes.length} clientes.`} />
-    </>
+      <Clientes soFicha abrirId={fichaCli.id} abrirTick={fichaCli.tick} onFecharFicha={fecharFichaCliente}
+        clientes={clientes} os={os} quizEnvios={quizEnvios} agenda={agenda} produtos={produtos} onRecarregar={recarregar} onSalvar={salvarCliente}
+        onIrFluxo={saindoDaFicha(() => setPagina('fluxo'))} onNavegar={saindoDaFicha(setPagina)} onAbrirOS={saindoDaFicha(abrirOS)} onAbrirCom={saindoDaFicha(abrirCom)} />
+    </ProvedorFichaCliente>
   );
 }
 

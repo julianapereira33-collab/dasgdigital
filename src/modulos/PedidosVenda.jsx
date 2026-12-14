@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import { FORMAS_CAIXA } from './Financeiro.jsx';
-import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, ClienteRapido, Aviso, TabBar, fmtDate, erroDeSchema } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, ClienteRapido, Aviso, TabBar, fmtDate, erroDeSchema, NomeCliente } from './ui.jsx';
 import DadosNotaPedido, { notaVazia, notaDoPedido, notaParaBanco, extrasNota, faltasNota, clienteNF, salvarClienteNF } from './DadosNotaPedido.jsx';
 
 // Pedidos de venda da loja: sutiã, cinta, locação de roupa/sapato/acessório, flores. Sempre ligados à ficha da cliente.
@@ -219,7 +219,7 @@ export default function PedidosVenda({ clientes, os, clienteId, clienteNovoId = 
         {lista.map(p => (
           <Card key={p.id}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
-              <div><strong>{p.numero}</strong>{p.orcamento_id ? <> <Badge label="do orçamento" color="#8b5cf6" /></> : null}{!clienteId && <> · {clientes.find(c => c.id === p.cliente_id)?.nome}</>} <span style={{ color: '#9ca3af', fontSize: 12 }}>{fmtDate(p.created_at)}</span></div>
+              <div><strong>{p.numero}</strong>{p.orcamento_id ? <> <Badge label="do orçamento" color="#8b5cf6" /></> : null}{!clienteId && <> · <NomeCliente cliente={clienteDe(p.cliente_id)} /></>} <span style={{ color: '#9ca3af', fontSize: 12 }}>{fmtDate(p.created_at)}</span></div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><strong>{brl(p.total)}</strong><Badge label={p.status} color={STATUS[p.status]} /></div>
             </div>
             {(itens[p.id] || []).map(i => <div key={i.id} style={{ fontSize: 13, color: '#374151' }}>• {i.modalidade === 'locacao' ? '[Locação] ' : ''}{TIPOS_ITEM[i.tipo] || i.tipo}: {i.descricao} × {i.quantidade} — {brl(i.valor_unit)}{i.retirada ? ` · retira ${fmtDate(i.retirada)}` : ''}{i.devolucao ? ` · devolve ${fmtDate(i.devolucao)}` : ''}</div>)}

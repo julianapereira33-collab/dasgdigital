@@ -7,7 +7,7 @@ import ChecklistAtendimento, { statusChecklist } from './ChecklistAtendimento.js
 import LinksServicos from './LinksServicos.jsx';
 import Upsell, { ofertasDaOS } from './Upsell.jsx';
 import { TIPOS_ATENDIMENTO, TIPO_PADRAO, tipoDaOS, brlTipo } from './tiposAtendimento.js';
-import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Campo, SeletorCliente, Aviso, fmtDateTime, erroDeSchema } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Campo, SeletorCliente, Aviso, fmtDateTime, erroDeSchema, NomeCliente } from './ui.jsx';
 
 // 2º passo do fluxo: Atendimento. Define o tipo (Feito para Mim, Meu Look Ideal, Meu Orçamento, Curadoria de Tecidos, Minha Assessora de Imagem ou Minha Estilista),
 // dispara o link de pagamento, o quiz (quando o tipo pede), a confirmação e a videoconferência.
@@ -96,7 +96,7 @@ export default function Atendimento({ clientes, os, agenda, quizEnvios, clienteF
             return (
               <Card key={o.id} style={{ marginBottom: 12 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <div><strong>{o.numero}</strong> · {c?.nome || '—'} <span style={{ color: '#9ca3af', fontSize: 12 }}>{o.descricao}</span></div>
+                  <div><strong>{o.numero}</strong> · <NomeCliente cliente={c} fallback="—" /> <span style={{ color: '#9ca3af', fontSize: 12 }}>{o.descricao}</span></div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     <Badge label={ROTULO_ETAPA[o.status] || o.status} color="#c4a45a" />
                     <Badge label={s.agendado ? 'Agendado' : 'Sem horário'} color={s.agendado ? '#16a34a' : '#9ca3af'} />
@@ -151,7 +151,7 @@ export default function Atendimento({ clientes, os, agenda, quizEnvios, clienteF
             return (
               <Card key={q.id} style={{ marginBottom: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <div><strong>{c?.nome || q.nome_cliente || '—'}</strong> {o && <span style={{ color: '#6b7280', fontSize: 13 }}>· {o.numero} · {tipoDaOS(o).label}</span>}
+                  <div><strong><NomeCliente cliente={c} nome={c?.nome || q.nome_cliente} fallback="—" /></strong> {o && <span style={{ color: '#6b7280', fontSize: 13 }}>· {o.numero} · {tipoDaOS(o).label}</span>}
                     <div style={{ fontSize: 12, color: '#6b7280', marginTop: 2 }}>Criado {fmtDateTime(q.criado_em)}{q.enviado_em ? ' · enviado ' + fmtDateTime(q.enviado_em) : ' · ainda não enviado'}{q.respondido_em ? ' · respondido ' + fmtDateTime(q.respondido_em) : ''}</div></div>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <Badge label={rot} color={cor} />

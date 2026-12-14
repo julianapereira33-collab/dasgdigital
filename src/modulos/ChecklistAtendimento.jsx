@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabaseClient.js';
 import { enviarWhatsApp, msgConfirmacaoEvento, whatsappConfigurado, abrirChamadaWhatsApp } from '../lib/whatsapp.js';
 import { enviarQuizPorWhatsApp } from '../lib/api.js';
 import { tipoDaOS } from './tiposAtendimento.js';
-import { Badge, Card, BtnPrimary, BtnSecondary, Campo, Aviso, fmtDateTime, erroDeSchema } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, Campo, Aviso, fmtDateTime, erroDeSchema, NomeCliente } from './ui.jsx';
 
 // Checklist do atendimento de uma OS: agendou → confirmou o horário → quiz → pagamento da consultoria → vídeo.
 // Cada passo tem o botão que dispara a mensagem pelo WhatsApp e o status fica salvo na OS/agenda/quiz,
@@ -133,7 +133,7 @@ export default function ChecklistAtendimento({ os, cliente, agenda, quizEnvios, 
       {!tel && <div style={{ marginTop: 10 }}><Aviso tipo="atencao">Cadastre o telefone da cliente para disparar as mensagens.</Aviso></div>}
       {tel && !whatsappConfigurado() && <div style={{ marginTop: 10 }}><Aviso tipo="atencao">Envio por WhatsApp não configurado neste ambiente.</Aviso></div>}
 
-      <Passo ok titulo="Cadastro da cliente" detalhe={cliente?.nome} />
+      <Passo ok titulo="Cadastro da cliente" detalhe={<NomeCliente cliente={cliente} />} />
 
       <Passo ok={s.agendado} titulo="Horário agendado" detalhe={s.ev ? fmtDateTime(s.ev.data_hora) : 'Ainda sem consultoria na agenda.'}>
         {!s.agendado && <BtnSecondary small onClick={() => onNavegar && onNavegar('agenda')}>Ir para a agenda</BtnSecondary>}

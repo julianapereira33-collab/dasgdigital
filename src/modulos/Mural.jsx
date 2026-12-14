@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import { AGENDAS } from './CentralTarefas.jsx';
 import PortaoFinanceira, { finLiberada, travarFinanceira } from './PortaoFinanceira.jsx';
-import { Card, BtnPrimary, BtnSecondary, BtnDanger, Aviso, Drawer, Campo, ClienteRapido, erroDeSchema } from './ui.jsx';
+import { Card, BtnPrimary, BtnSecondary, BtnDanger, Aviso, Drawer, Campo, ClienteRapido, erroDeSchema, NomeCliente } from './ui.jsx';
 import { depsDe, respsDe, ehNota, euColaboradora, tarefaMinha, linhaAtribuicao, salvarComAtribuicao } from '../lib/atribuicao.js';
 
 // Tarefas: ações feitas por colaboradoras e/ou departamentos, sozinhas ou em conjunto.
@@ -97,8 +97,11 @@ export default function Mural({ tarefas = [], colaboradores = [], clientes = [],
     if (await executar(supabase.from('tarefas').delete().eq('id', form.id))) setForm(null);
   }
 
-  const origem = (t) => [clientes.find(c => c.id === t.cliente_id)?.nome, t.os_producao_id ? 'vem da OS' : null, t.origem === 'fluxo' ? 'criada pelo fluxo' : null,
+  const origemSemCli = (t) => [t.os_producao_id ? 'vem da OS' : null, t.origem === 'fluxo' ? 'criada pelo fluxo' : null,
     t.data_fazer ? 'começar em ' + new Date(t.data_fazer + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : null].filter(Boolean).join(' · ');
+  const temCli = (t) => !!clientes.find(c => c.id === t.cliente_id);
+  // nome da cliente clicável (abre o cadastro) + o resto da origem
+  const origem = (t) => (temCli(t) || origemSemCli(t)) ? <>{temCli(t) && <NomeCliente id={t.cliente_id} />}{temCli(t) && origemSemCli(t) ? ' · ' : ''}{origemSemCli(t)}</> : null;
   const botoes = (t) => (
     <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }} onClick={e => e.stopPropagation()}>
       {Object.entries(CORES).map(([k, c]) => {
@@ -130,7 +133,7 @@ export default function Mural({ tarefas = [], colaboradores = [], clientes = [],
       <Card key={t.id} onClick={() => abrir(t)} style={{ padding: '10px 12px', borderLeft: `6px solid ${c.borda}`, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', cursor: 'pointer' }}>
         <div style={{ flex: 1, minWidth: 200 }}>
           {titulo(t)}
-          <div style={{ fontSize: 12, color: '#6b7280' }}>{[quem(t), origem(t), t.descricao?.split('\n')[0]].filter(Boolean).join(' — ')}</div>
+          <div style={{ fontSize: 12, color: '#6b7280' }}>{[quem(t), origemSemCli(t), t.descricao?.split('\n')[0]].filter(Boolean).join(' — ')}{temCli(t) && <> — <NomeCliente id={t.cliente_id} /></>}</div>
         </div>
         <div style={{ fontSize: 12, fontWeight: 700, color: c.texto }}>{atrasada(t) ? 'Atrasada · ' : ''}{quando(t)}</div>
         {botoes(t)}

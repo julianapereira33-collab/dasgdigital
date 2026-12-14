@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { TOTAL_ETAPAS } from '../lib/etapas.js';
 import { MEDIDAS_CLIENTE } from './medidas.js';
 import { BriefingQuiz } from './Consultoria.jsx';
 import ArquivosCliente from './ArquivosCliente.jsx';
 import PedidosVenda from './PedidosVenda.jsx';
-import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Drawer, Campo, Aviso, fmtDate, erroDeSchema } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Drawer, Campo, Aviso, fmtDate, erroDeSchema, BotaoWhatsApp } from './ui.jsx';
 import { supabase } from '../lib/supabaseClient.js';
 import { normalizarInstagram, linkInstagram, usuarioInstagram, telefoneValido, mesmoTelefone } from '../lib/contato.js';
 import { criarCliente, criarOS, enviarQuizPorWhatsApp, ROTULO_ETAPA, SLUGS_ETAPA } from '../lib/api.js';
@@ -83,7 +83,7 @@ function msgErro(error) {
   return error.message || String(error);
 }
 
-export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], produtos = [], onRecarregar, onSalvar, onIrFluxo, onNavegar, onAbrirOS, onAbrirCom }) {
+export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], produtos = [], onRecarregar, onSalvar, onIrFluxo, onNavegar, onAbrirOS, onAbrirCom, soFicha = false, abrirId = null, abrirTick = 0, onFecharFicha }) {
   const [vendaTick, setVendaTick] = useState(0);
   const [quizAberto, setQuizAberto] = useState(null);
   const [checklistAberto, setChecklistAberto] = useState(null);
@@ -111,7 +111,15 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
     || (c.email || '').toLowerCase().includes(termo) || (c.instagram || '').toLowerCase().includes(termo.replace(/^@/, '')));
 
   const abrirFicha = (c, abaInicial = 'dados') => { setSel(c); setForm(formDe(c)); setEditando(false); setAba(abaInicial); setErro(''); setAviso(''); setMostrarFormOS(false); setExcluindo(null); };
-  const fecharFicha = () => { setSel(null); setErro(''); setAviso(''); setExcluindo(null); };
+  const fecharFicha = () => { setSel(null); setErro(''); setAviso(''); setExcluindo(null); onFecharFicha?.(); };
+  // Ficha aberta de qualquer tela (clicando no nome da cliente/aluna): abre direto a ficha pelo id.
+  useEffect(() => {
+    if (!abrirId) return;
+    const c = clientes.find(x => x.id === abrirId);
+    if (c) abrirFicha(c);
+  }, [abrirId, abrirTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Mantém a ficha aberta em dia quando a lista de clientes recarrega.
+  useEffect(() => { if (sel && !editando) { const c = clientes.find(x => x.id === sel.id); if (c && c !== sel) setSel(c); } }, [clientes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function salvarFicha() {
     setErro(''); setAviso('');
@@ -198,6 +206,7 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
 
   return (
     <div>
+      {!soFicha && <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
         <div>
           <h1 style={{ fontSize: 24, fontWeight: 700 }}>Clientes</h1>
@@ -230,10 +239,10 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
               return (
                 <tr key={c.id} style={{ borderBottom: '1px solid #f3f4f6', background: i % 2 === 0 ? '#fff' : '#fafafa' }}>
                   <td style={{ ...td, fontSize: 12, fontFamily: 'monospace', color: '#6b7280' }}>{c.codigo || '—'}</td>
-                  <td style={{ ...td, fontWeight: 600 }}>{c.nome}</td>
+                  <td style={{ ...td, fontWeight: 600 }}><span role="button" tabIndex={0} onClick={() => abrirFicha(c)} onKeyDown={e => e.key === 'Enter' && abrirFicha(c)} style={{ cursor: 'pointer', textDecoration: 'underline dotted', textUnderlineOffset: 3 }}>{c.nome}</span></td>
                   <td style={{ ...td, whiteSpace: 'nowrap' }}>{docDe(c) || '—'}</td>
                   <td style={{ ...td, color: '#6b7280' }}>{c.nascimento ? fmtDate(c.nascimento) : '—'}</td>
-                  <td style={{ ...td, color: '#6b7280', whiteSpace: 'nowrap' }}>{c.telefone || '—'}</td>
+                  <td style={{ ...td, color: '#6b7280', whiteSpace: 'nowrap' }}>{c.telefone ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><BotaoWhatsApp telefone={c.telefone} />{c.telefone}</span> : '—'}</td>
                   <td style={td}>{linkInstagram(c.instagram) ? <a href={linkInstagram(c.instagram)} target="_blank" rel="noopener noreferrer" style={{ color: '#111' }}>@{usuarioInstagram(c.instagram)}</a> : (c.instagram || '—')}</td>
                   <td style={{ ...td, color: '#6b7280' }}>{c.cidade ? `${c.cidade}${c.uf ? ' / ' + c.uf : ''}` : '—'}</td>
                   <td style={td}>{ativas.length > 0 ? <Badge label={`${ativas.length} OS`} color="#c4a45a" /> : <span style={{ color: '#9ca3af', fontSize: 13 }}>—</span>}</td>
@@ -285,10 +294,15 @@ export default function Clientes({ clientes, os, quizEnvios = [], agenda = [], p
         </div>
       </Drawer>
 
+      </>}
       {/* ── Ficha ── */}
-      <Drawer open={!!sel} onClose={fecharFicha} title={sel?.nome || ''} width={580}>
+      <Drawer open={!!sel} onClose={fecharFicha} title={sel?.nome || ''} width={580} zIndex={soFicha ? 300 : undefined}>
         {sel && (
           <div>
+            {sel.telefone && <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, fontSize: 14 }}>
+              <BotaoWhatsApp telefone={sel.telefone} rotulo="Mandar mensagem no WhatsApp" />
+              <span style={{ color: '#6b7280' }}>{sel.telefone}</span>
+            </div>}
             <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
               <BtnPrimary small onClick={() => { setAba('historico'); setMostrarFormOS(true); setOsForm(OS_VAZIA); }}>+ Abrir encomenda (OS)</BtnPrimary>
               <BtnSecondary small onClick={() => { setAba('vendas'); setVendaTick(t => t + 1); }}>+ Abrir venda (produtos prontos)</BtnSecondary>

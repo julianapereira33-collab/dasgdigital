@@ -1,7 +1,7 @@
 import { TOTAL_ETAPAS } from '../lib/etapas.js';
 import { useState } from 'react';
 import { ROTULO_ETAPA } from '../lib/api.js';
-import { Badge, Card, fmtDate } from './ui.jsx';
+import { Badge, Card, fmtDate, NomeCliente } from './ui.jsx';
 
 // Visão da gestão: OS abertas por processo (departamento) e por etapa.
 const PROCESSOS = [
@@ -28,7 +28,7 @@ export default function Processos({ os, clientes, onAbrirCliente }) {
               {p.etapas.map(e => { const l = lista.filter(o => o.status === e); return (
                 <div key={e} style={{ marginBottom: 6 }}>
                   <button onClick={() => setAberto(aberto === e ? null : e)} style={{ display: 'flex', justifyContent: 'space-between', width: '100%', border: 'none', background: 'none', padding: '4px 0', cursor: 'pointer', fontSize: 13, color: l.length ? '#111' : '#9ca3af' }}><span>{ROTULO_ETAPA[e]}</span><strong>{l.length}</strong></button>
-                  {aberto === e && l.map(o => <div key={o.id} onClick={() => onAbrirCliente && onAbrirCliente(o)} style={{ fontSize: 12, padding: '4px 8px', background: '#f9fafb', borderRadius: 4, marginTop: 2, cursor: 'pointer' }}>{o.numero} · {nome(o)}{o.data_entrega_prevista ? ' · entrega ' + fmtDate(o.data_entrega_prevista) : o.data_evento ? ' · evento ' + fmtDate(o.data_evento) : ''}</div>)}
+                  {aberto === e && l.map(o => <div key={o.id} onClick={() => onAbrirCliente && onAbrirCliente(o)} style={{ fontSize: 12, padding: '4px 8px', background: '#f9fafb', borderRadius: 4, marginTop: 2, cursor: 'pointer' }}>{o.numero} · <NomeCliente id={o.cliente_id} fallback="—" />{o.data_entrega_prevista ? ' · entrega ' + fmtDate(o.data_entrega_prevista) : o.data_evento ? ' · evento ' + fmtDate(o.data_evento) : ''}</div>)}
                 </div>); })}
             </Card>
           );

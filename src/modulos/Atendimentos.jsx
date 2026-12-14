@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import { criarOS } from '../lib/api.js';
 import { DEPS_ESTEIRA, STATUS_ETAPA, ACOES, hojeISO, etapaAtual, etapasFechadas, minutosEntre, fmtMin, carregarItensAtendimento, depSugerido, abrirAtendimento, fecharEtapa } from '../lib/esteiras.js';
-import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, Campo, Aviso, Drawer, ClienteRapido, TabBar, fmtDate, erroDeSchema } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, Campo, Aviso, Drawer, ClienteRapido, TabBar, fmtDate, erroDeSchema, NomeCliente } from './ui.jsx';
 
 // Atendimentos: abre qualquer departamento, serviço ou produto e acompanha a esteira de procedimento.
 // Cada etapa: iniciar, feito, pular, observação, declinar com motivo ou excluir. O tempo fica gravado.
@@ -88,7 +88,7 @@ export default function Atendimentos({ clientes = [], os = [], onRecarregar, onN
             const atrasada = ets.some(e => ['pendente', 'andamento'].includes(e.status) && e.prazo && e.prazo < hoje);
             return (
               <button key={a.id} type="button" onClick={() => setAbertoId(a.id)} style={{ display: 'grid', gridTemplateColumns: 'minmax(180px,1.3fr) minmax(160px,1.2fr) minmax(120px,.8fr) auto', gap: 12, alignItems: 'center', width: '100%', textAlign: 'left', background: 'none', border: 'none', borderBottom: '1px solid #f3f4f6', padding: '12px 16px', cursor: 'pointer' }}>
-                <div><div style={{ display: 'flex', alignItems: 'center' }}>{a.em_duvida && <Duvida titulo={'Cliente em dúvida' + (a.duvida_motivo ? ': ' + a.duvida_motivo : '')} />}<b>{nomeCli(a.cliente_id) || a.titulo || 'Sem cliente'}</b></div><div style={{ fontSize: 12, color: '#6b7280' }}>{a.numero}{a.origem === 'julia' ? ' · Júlia' : ''} · {DEPS_ESTEIRA[a.departamento] || a.departamento}{a.item_nome ? ' · ' + a.item_nome : ''}</div></div>
+                <div><div style={{ display: 'flex', alignItems: 'center' }}>{a.em_duvida && <Duvida titulo={'Cliente em dúvida' + (a.duvida_motivo ? ': ' + a.duvida_motivo : '')} />}<b>{a.cliente_id ? <NomeCliente id={a.cliente_id} fallback={a.titulo || 'Sem cliente'} /> : (a.titulo || 'Sem cliente')}</b></div><div style={{ fontSize: 12, color: '#6b7280' }}>{a.numero}{a.origem === 'julia' ? ' · Júlia' : ''} · {DEPS_ESTEIRA[a.departamento] || a.departamento}{a.item_nome ? ' · ' + a.item_nome : ''}</div></div>
                 <div style={{ fontSize: 13 }}>{a.status === 'aberto' ? (atual ? <>Agora: <b>{atual.nome}</b></> : 'Todas as etapas fechadas') : STATUS_AT[a.status]}{atrasada && <div style={{ color: '#b91c1c', fontSize: 12 }}>Etapa atrasada</div>}</div>
                 <div>
                   <div style={{ height: 6, background: '#f3f4f6', borderRadius: 4 }}><div style={{ height: 6, width: `${ets.length ? (feitas / ets.length) * 100 : 0}%`, background: '#c4a45a', borderRadius: 4 }} /></div>

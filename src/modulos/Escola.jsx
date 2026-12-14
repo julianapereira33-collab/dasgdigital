@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
-import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Drawer, Campo, Aviso, SeletorCliente, erroDeSchema, fmtDate, fmtDateTime } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, TabBar, Drawer, Campo, Aviso, SeletorCliente, erroDeSchema, fmtDate, fmtDateTime, NomeCliente } from './ui.jsx';
 
 // Escola de Moda & Costura (Plano Mestre 2027, cap. 07): cursos, preços, turmas, aulas, matrículas e pagamentos.
 // Tabelas escola_*. O pagamento da Cakto confirma a matrícula sozinho (cakto_registrar → escola_registrar_pagamento)
@@ -197,7 +197,7 @@ export default function Escola({ clientes = [], onRecarregar }) {
                   return (
                     <div key={m.id} onClick={() => setMatSel({ ...m })} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '7px 0', borderTop: '1px solid #f3f4f6', cursor: 'pointer', fontSize: 13, flexWrap: 'wrap' }}>
                       <div style={{ width: 26, color: '#9ca3af' }}>{i + 1}º</div>
-                      <div style={{ flex: 1, minWidth: 200 }}><b>{cl?.nome || 'Cliente'}</b> <span style={{ color: '#9ca3af' }}>{cl?.telefone || ''}</span>
+                      <div style={{ flex: 1, minWidth: 200 }}><b><NomeCliente cliente={cl} fallback="Cliente" /></b> <span style={{ color: '#9ca3af' }}>{cl?.telefone || ''}</span>
                         <div style={{ color: '#6b7280', fontSize: 12 }}>{[m.preferencia_horario && 'prefere ' + m.preferencia_horario, m.experiencia, m.tem_maquina === true ? 'tem máquina' : m.tem_maquina === false ? 'sem máquina' : null, m.origem, fmtDate(m.created_at)].filter(Boolean).join(' · ')}</div></div>
                       {m.turma_id && <span style={{ fontSize: 12, color: '#6b7280' }}>{turma(m.turma_id)?.nome}</span>}
                       <SeletorStatus m={m} />
@@ -230,7 +230,7 @@ export default function Escola({ clientes = [], onRecarregar }) {
             {linhas.length === 0 && <div style={{ color: '#9ca3af', fontSize: 14 }}>Nenhuma cobrança aqui. Elas são criadas quando a aluna é chamada para pagar ou matriculada.</div>}
             {linhas.map(p => (
               <div key={p.id}>
-                <div style={{ fontSize: 13, fontWeight: 600, marginTop: 6, cursor: 'pointer' }} onClick={() => { const m = d.mats.find(x => x.id === p.escola_matricula_id); if (m) setMatSel({ ...m }); }}>{cliente(p.cliente_id)?.nome || '—'}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, marginTop: 6, cursor: 'pointer' }} onClick={() => { const m = d.mats.find(x => x.id === p.escola_matricula_id); if (m) setMatSel({ ...m }); }}><NomeCliente id={p.cliente_id} fallback="—" /></div>
                 <ParcelaLinha p={p} ocupado={ocupado} onBaixar={baixar} onEstornar={estornar} />
               </div>))}
           </Card>);
@@ -260,7 +260,7 @@ export default function Escola({ clientes = [], onRecarregar }) {
           {d.certs.map(c => (
             <div key={c.id} style={{ display: 'flex', gap: 12, padding: '8px 0', borderBottom: '1px solid #f3f4f6', fontSize: 13, alignItems: 'center', flexWrap: 'wrap', opacity: c.cancelado ? 0.5 : 1 }}>
               <div style={{ width: 130, fontFamily: 'monospace' }}>{c.codigo}</div>
-              <div style={{ flex: 1, minWidth: 200 }}><b>{c.nome_aluna}</b> · {c.curso_nome} · {c.carga_horaria_h}h · {c.frequencia_pct != null ? c.frequencia_pct + '% presença' : 'emitido manualmente'}</div>
+              <div style={{ flex: 1, minWidth: 200 }}><b><NomeCliente id={c.cliente_id} nome={c.nome_aluna} /></b> · {c.curso_nome} · {c.carga_horaria_h}h · {c.frequencia_pct != null ? c.frequencia_pct + '% presença' : 'emitido manualmente'}</div>
               <div>{fmtDate(c.data_conclusao)}</div>
               <BtnSecondary small onClick={() => imprimirCertificado(c)}>Imprimir / PDF</BtnSecondary>
             </div>))}
@@ -334,7 +334,7 @@ export default function Escola({ clientes = [], onRecarregar }) {
             return (
               <div key={m.id} onClick={() => setMatSel({ ...m })} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '10px 0', borderBottom: '1px solid #f3f4f6', cursor: 'pointer', flexWrap: 'wrap' }}>
                 <div style={{ flex: 1, minWidth: 220 }}>
-                  <div style={{ fontWeight: 600 }}>{c?.nome || 'Cliente'} <span style={{ color: '#9ca3af', fontWeight: 400, fontSize: 12 }}>{c?.telefone || ''}</span></div>
+                  <div style={{ fontWeight: 600 }}><NomeCliente cliente={c} fallback="Cliente" /> <span style={{ color: '#9ca3af', fontWeight: 400, fontSize: 12 }}>{c?.telefone || ''}</span></div>
                   <div style={{ fontSize: 12, color: '#6b7280' }}>{curso(m.curso_id)?.nome} · {turma(m.turma_id)?.nome || 'sem turma'} · {MODALIDADE[m.modalidade] || m.modalidade || '—'} · {fmtDate(m.created_at)} · {m.origem || ''}</div>
                 </div>
                 <div style={{ fontSize: 13, fontWeight: 600 }}>{brl(m.valor_primeiro_pagamento)}</div>
@@ -386,7 +386,7 @@ export default function Escola({ clientes = [], onRecarregar }) {
           {d.pags.map(p => (
             <div key={p.id} style={{ display: 'flex', gap: 12, padding: '8px 0', borderBottom: '1px solid #f3f4f6', fontSize: 13, flexWrap: 'wrap' }}>
               <div style={{ width: 130 }}>{fmtDateTime(p.pago_em)}</div>
-              <div style={{ flex: 1, minWidth: 200 }}><b>{cliente(p.cliente_id)?.nome || '—'}</b> · {p.produto}</div>
+              <div style={{ flex: 1, minWidth: 200 }}><b><NomeCliente id={p.cliente_id} fallback="—" /></b> · {p.produto}</div>
               <div>{p.referencia === 'mensalidade' ? 'Mensalidade' : p.referencia === 'primeiro_pagamento' ? '1º pagamento' : 'Sem matrícula'}</div>
               <div style={{ fontWeight: 700, width: 100, textAlign: 'right' }}>{brl(p.valor)}</div>
             </div>))}
@@ -414,6 +414,7 @@ export default function Escola({ clientes = [], onRecarregar }) {
         {matSel && (
           <div>
             <Campo label="Aluna" readonly value={`${cliente(matSel.cliente_id)?.nome || ''} ${cliente(matSel.cliente_id)?.telefone || ''}`} />
+            {cliente(matSel.cliente_id) && <div style={{ margin: '-8px 0 14px', fontSize: 13 }}><NomeCliente id={matSel.cliente_id} nome="Abrir cadastro da aluna" /></div>}
             <Campo label="Curso" readonly value={curso(matSel.curso_id)?.nome} />
             <Campo label="Turma" value={matSel.turma_id || ''} onChange={v => setMatSel({ ...matSel, turma_id: v || null })}
               options={turmasCurso.filter(t => t.curso_id === matSel.curso_id).map(t => ({ value: t.id, label: `${t.nome} (${ocup(t.id).vagas_livres ?? '?'} vagas)` }))} />
@@ -611,7 +612,7 @@ function TurmaDetalhe({ t, curso, aulas, mats, cliente, ocupado, onSalvarTurma, 
         const f = fase2 ? finDe(m.id) : null; const fr = fase2 ? freqDe(m) : null;
         return (
           <div key={m.id} onClick={() => onAbrirMat(m)} style={{ display: 'grid', gridTemplateColumns: fase2 ? 'minmax(140px,2fr) repeat(4, 1fr)' : '1fr auto', gap: 6, alignItems: 'center', padding: '6px 0', borderBottom: '1px solid #f3f4f6', cursor: 'pointer', fontSize: 13 }}>
-            <span><b>{cliente(m.cliente_id)?.nome || 'Cliente'}</b><br />{seletor ? seletor(m) : <Badge label={ST_MAT[m.status]?.label || m.status} color={ST_MAT[m.status]?.cor} />}</span>
+            <span><b><NomeCliente id={m.cliente_id} fallback="Cliente" /></b><br />{seletor ? seletor(m) : <Badge label={ST_MAT[m.status]?.label || m.status} color={ST_MAT[m.status]?.cor} />}</span>
             {fase2 ? (<>
               <span style={{ textAlign: 'right', color: '#16a34a' }}>{brl(f.pago)}</span>
               <span style={{ textAlign: 'right' }}>{brl(f.aberto)}</span>

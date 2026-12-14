@@ -1,6 +1,6 @@
 // Primitivos visuais compartilhados pelos módulos novos (Central, Agenda, Clientes, Consultoria).
 // Mesma aparência do DasGCRMv4.jsx; cópia deliberada pra não acoplar com o monólito.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, createContext, useContext } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 
 export const fmtDate = (d) => d ? new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('pt-BR') : '—';
@@ -38,7 +38,7 @@ export function TabBar({ tabs, active, onChange }) {
   );
 }
 
-export function Drawer({ open, onClose, title, children, width = 480 }) {
+export function Drawer({ open, onClose, title, children, width = 480, zIndex = 100 }) {
   useEffect(() => {
     const handler = (e) => { if (e.key === 'Escape') onClose(); };
     if (open) document.addEventListener('keydown', handler);
@@ -46,8 +46,8 @@ export function Drawer({ open, onClose, title, children, width = 480 }) {
   }, [open, onClose]);
   return (
     <>
-      {open && <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 100 }} />}
-      <div style={{ position: 'fixed', top: 0, right: 0, height: '100vh', width, maxWidth: '100vw', background: '#fff', zIndex: 101, boxShadow: '-4px 0 24px rgba(0,0,0,0.15)', transform: open ? 'translateX(0)' : 'translateX(100%)', transition: 'transform 0.3s ease', display: 'flex', flexDirection: 'column' }}>
+      {open && <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex }} />}
+      <div style={{ position: 'fixed', top: 0, right: 0, height: '100vh', width, maxWidth: '100vw', background: '#fff', zIndex: zIndex + 1, boxShadow: '-4px 0 24px rgba(0,0,0,0.15)', transform: open ? 'translateX(0)' : 'translateX(100%)', transition: 'transform 0.3s ease', display: 'flex', flexDirection: 'column' }}>
         <div style={{ padding: '20px 24px', borderBottom: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#111' }}>
           <span style={{ color: '#fff', fontWeight: 700, fontSize: 16 }}>{title}</span>
           <button onClick={onClose} style={{ background: 'none', border: 'none', color: '#c4a45a', fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
@@ -235,5 +235,59 @@ function NovaCliente({ texto = '', clientes, origem, onPronta, onCancelar }) {
         <BtnSecondary small onClick={onCancelar}>Cancelar</BtnSecondary>
       </div>
     </div>
+  );
+}
+
+// ── Nome da cliente clicável + WhatsApp ──────────────────────────────────
+// Em qualquer tela, o nome da cliente (ou aluna) abre a ficha dela por cima da tela atual,
+// e o ícone verde abre a conversa no WhatsApp (no celular abre direto o aplicativo).
+const ClienteCtx = createContext(null);
+export const ProvedorFichaCliente = ClienteCtx.Provider;
+export const useFichaCliente = () => useContext(ClienteCtx);
+
+// Telefone BR com ou sem 55 → link wa.me. Devolve '' quando não dá para montar um número.
+export function linkWhatsApp(telefone, texto) {
+  const d = String(telefone || '').replace(/\D/g, '').replace(/^0+/, '');
+  if (d.length < 10) return '';
+  const n = (d.length === 10 || d.length === 11) ? '55' + d : d;
+  return 'https://wa.me/' + n + (texto ? '?text=' + encodeURIComponent(texto) : '');
+}
+
+const ICONE_ZAP = 'M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.8 14.03c-.24.68-1.42 1.32-1.96 1.37-.5.05-.97.23-3.27-.68-2.77-1.09-4.52-3.93-4.66-4.11-.13-.18-1.11-1.48-1.11-2.83 0-1.34.7-2 .95-2.28.25-.27.55-.34.73-.34l.52.01c.17.01.39-.06.61.47.23.55.78 1.89.85 2.03.07.14.11.3.02.48-.09.18-.14.3-.27.46-.14.16-.29.36-.41.48-.14.14-.28.29-.12.56.16.27.71 1.17 1.52 1.9 1.05.93 1.93 1.22 2.2 1.36.27.14.43.11.59-.07.16-.18.68-.79.86-1.06.18-.27.36-.23.61-.14.25.09 1.59.75 1.86.89.27.14.45.2.52.32.07.11.07.66-.17 1.34z';
+
+// Ícone do WhatsApp. É <span> (e não <a>) para poder ficar dentro de linhas e botões clicáveis sem abrir a linha junto.
+export function BotaoWhatsApp({ telefone, texto, tamanho = 18, rotulo }) {
+  const url = linkWhatsApp(telefone, texto);
+  if (!url) return null;
+  const abrir = (e) => { e.stopPropagation(); e.preventDefault(); window.open(url, '_blank', 'noopener'); };
+  return (
+    <span role="link" tabIndex={0} title="Mandar mensagem no WhatsApp" aria-label="Mandar mensagem no WhatsApp"
+      onClick={abrir} onKeyDown={e => e.key === 'Enter' && abrir(e)}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', verticalAlign: 'middle', color: '#16a34a', fontWeight: 600, fontSize: 13, lineHeight: 1, ...(rotulo ? { background: '#25D366', color: '#fff', padding: '6px 12px', borderRadius: 6 } : { padding: 3, margin: -3 }) }}>
+      <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={ICONE_ZAP} /></svg>
+      {rotulo}
+    </span>
+  );
+}
+
+// Nome da cliente: clicar abre a ficha; ao lado, o ícone do WhatsApp quando ela tem telefone.
+// Aceita o objeto da cliente ou só o id (procura na lista carregada). Sem cadastro, mostra só o texto.
+export function NomeCliente({ id, cliente, nome, telefone, fallback = '', zap = true, style }) {
+  const ctx = useContext(ClienteCtx);
+  const c = cliente || (id && ctx?.clientes?.find(x => x.id === id)) || null;
+  const texto = nome || c?.nome || fallback;
+  const cid = c?.id || id;
+  const tel = telefone || c?.telefone;
+  const podeAbrir = !!(cid && ctx?.abrirCliente);
+  const abrir = (e) => { e.stopPropagation(); e.preventDefault(); ctx.abrirCliente(cid); };
+  if (!texto && !tel) return null;
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%', verticalAlign: 'bottom', ...style }}>
+      {podeAbrir
+        ? <span role="button" tabIndex={0} title="Abrir cadastro" onClick={abrir} onKeyDown={e => e.key === 'Enter' && abrir(e)}
+          style={{ cursor: 'pointer', textDecoration: 'underline dotted', textUnderlineOffset: 3, overflow: 'hidden', textOverflow: 'ellipsis' }}>{texto || 'cliente'}</span>
+        : <span>{texto}</span>}
+      {zap && <BotaoWhatsApp telefone={tel} tamanho={16} />}
+    </span>
   );
 }
