@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabaseClient.js';
 import { enviarWhatsApp, whatsappConfigurado } from '../lib/whatsapp.js';
 import { enviarMeta, metaConfigurado } from '../lib/meta.js';
 import { converterLead } from '../lib/api.js';
-import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Drawer, Campo, Aviso, fmtDate, erroDeSchema } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Drawer, Campo, Aviso, fmtDate, erroDeSchema, NomeCliente } from './ui.jsx';
 
 const digitos = (t) => String(t || '').replace(/\D/g, '');
 const mesmoTel = (a, b) => { const x = digitos(a), y = digitos(b); return x.length >= 8 && y.length >= 8 && x.slice(-9) === y.slice(-9); };
@@ -295,7 +295,7 @@ export default function Central({ conversas, leads, agenda, tarefas, clientes, o
               <Card>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14, gap: 10, flexWrap: 'wrap' }}>
                   <div>
-                    <h3 style={{ fontSize: 18, fontWeight: 700 }}>{convSel.nome} <span style={{ fontSize: 13, fontWeight: 400, color: "#6b7280" }}>· {iconeCanal(convSel.canal).nome}</span></h3>
+                    <h3 style={{ fontSize: 18, fontWeight: 700 }}>{(() => { const cli = clientes.find(x => mesmoTel(x.telefone, convSel.telefone)); return cli ? <NomeCliente cliente={cli} nome={convSel.nome || cli.nome} zap={false} /> : convSel.nome; })()} <span style={{ fontSize: 13, fontWeight: 400, color: "#6b7280" }}>· {iconeCanal(convSel.canal).nome}</span></h3>
                     <div style={{ color: '#6b7280', fontSize: 13 }}>{convSel.telefone}</div>
                   </div>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>

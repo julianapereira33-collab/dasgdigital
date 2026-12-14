@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import { enviarWhatsApp, whatsappConfigurado } from '../lib/whatsapp.js';
-import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Drawer, Campo, Aviso, erroDeSchema, fmtDate, fmtDateTime } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Drawer, Campo, Aviso, erroDeSchema, fmtDate, fmtDateTime, NomeCliente } from './ui.jsx';
 import { TODAS_PERGUNTAS, respostaLegivel } from './quizConsultoria.js';
 import Upsell from './Upsell.jsx';
 import InfoprodutosVendas from './InfoprodutosVendas.jsx';
@@ -229,7 +229,7 @@ export default function Infoprodutos({ clientes = [], onRecarregar, onNavegar })
           <Campo label="Status" value={sel.status} onChange={v => setSel(s => ({ ...s, status: v }))} options={Object.entries(STATUS).map(([k, v]) => ({ value: k, label: v.label }))} />
           <Campo label="Valor pago (R$)" type="number" value={sel.valor_pago} onChange={v => setSel(s => ({ ...s, valor_pago: v }))} />
           <div style={{ marginBottom: 14, fontSize: 13 }}>
-            {sel.cliente_id ? <>Ligada ao cadastro de clientes: <b>{clientes.find(c => c.id === sel.cliente_id)?.nome || 'cliente'}</b> <BtnSecondary small onClick={() => onNavegar && onNavegar('clientes')}>Abrir Clientes</BtnSecondary></>
+            {sel.cliente_id ? <>Ligada ao cadastro de clientes: <b><NomeCliente id={sel.cliente_id} fallback="cliente" /></b> <BtnSecondary small onClick={() => onNavegar && onNavegar('clientes')}>Abrir Clientes</BtnSecondary></>
               : sel.id ? <>Ainda sem cadastro de cliente. <BtnSecondary small disabled={ocupado} onClick={() => criarCadastro(sel)}>Criar cadastro de cliente</BtnSecondary></> : null}
           </div>
           {sel.respostas && <>

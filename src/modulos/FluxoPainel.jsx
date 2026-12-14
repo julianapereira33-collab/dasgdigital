@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import { ETAPAS, TOTAL_ETAPAS } from '../lib/etapas.js';
-import { Badge, Card, BtnSecondary, fmtDate } from './ui.jsx';
+import { Badge, Card, BtnSecondary, fmtDate, NomeCliente } from './ui.jsx';
 
 // Fluxo de Atendimento = painel de acompanhamento (somente leitura). A etapa se altera na Ordem de Serviço.
 const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -114,7 +114,7 @@ export default function FluxoPainel({ os, clientes, provas = [], agenda = [], qu
           <Card key={o.id} style={{ marginBottom: 12, borderLeft: `4px solid ${borda}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'flex-start' }}>
               <div>
-                <div style={{ fontWeight: 700, fontSize: 16 }}>{o.numero || 'OS'} · {cli?.nome || 'Cliente'}</div>
+                <div style={{ fontWeight: 700, fontSize: 16 }}>{o.numero || 'OS'} · <NomeCliente cliente={cli} fallback="Cliente" /></div>
                 <div style={{ fontSize: 12, color: '#6b7280' }}>{o.descricao || o.servico || '—'}{o.ocasiao ? ' · ' + o.ocasiao : ''}</div>
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>

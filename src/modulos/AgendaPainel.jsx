@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import { DEPARTAMENTOS, depDoEvento, tipoEvento } from './AgendaTarefas.jsx';
 import { finLiberada } from './PortaoFinanceira.jsx';
-import { Card, BtnSecondary, Aviso } from './ui.jsx';
+import { Card, BtnSecondary, Aviso, NomeCliente } from './ui.jsx';
 import { depsDe, respsDe, ehNota, notaMinha, euColaboradora, tarefaMinha } from '../lib/atribuicao.js';
 
 // Agenda > Painel dos departamentos: o que cada departamento tem no dia (eventos com cliente e tarefas),
@@ -62,7 +62,7 @@ export default function AgendaPainel({ agenda = [], tarefas = [], clientes = [],
       <div key={a.id} style={{ ...st.item, cursor: 'pointer' }} onClick={() => onNavegar?.('agenda')}>
         <div style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, background: t.cor }} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 600 }}>{hora(a.data_hora)} · {nomeCli(a.cliente_id) || a.titulo || t.label}</div>
+          <div style={{ fontWeight: 600 }}>{hora(a.data_hora)} · {nomeCli(a.cliente_id) ? <NomeCliente id={a.cliente_id} /> : (a.titulo || t.label)}</div>
           <div style={st.sub}>{t.label}{a.local ? ' · ' + a.local : ''}{a.status === 'confirmado' ? ' · confirmado' : a.status === 'aguardando_confirmacao' ? ' · aguardando confirmação' : ''}</div>
         </div>
       </div>

@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabaseClient.js';
 import { TOTAL_ETAPAS } from '../lib/etapas.js';
 import { TODAS_MEDIDAS } from './medidas.js';
 import { custoMaterial, fornecedorEscolhido, TIPOS_MATERIAL } from './MateriaisOS.jsx';
-import { Badge, Card, BtnPrimary, BtnSecondary, Campo, Aviso, fmtDate, erroDeSchema } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, Campo, Aviso, fmtDate, erroDeSchema, NomeCliente } from './ui.jsx';
 
 // Ficha técnica de PRODUÇÃO por atendimento (OS): modelo, croqui, materiais, modelagem, acabamentos,
 // etapas de costura com responsável e horas. As medidas continuam sendo editadas na tela Criação.
@@ -93,7 +93,7 @@ export default function FichasTecnicas({ os, clientes, colaboradores = [], onNav
             const f = fichaDaOS(o.id); const st = STATUS_FICHA[f?.status] || ['Sem ficha', '#d1d5db'];
             return (
               <div key={o.id} onClick={() => setOsId(o.id)} style={{ padding: '8px 10px', borderRadius: 6, cursor: 'pointer', background: o.id === osId ? '#fffdf7' : 'transparent', borderLeft: o.id === osId ? '3px solid #c4a45a' : '3px solid transparent', marginBottom: 2 }}>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{clientes.find(c => c.id === o.cliente_id)?.nome || 'Cliente'}</div>
+                <div style={{ fontWeight: 600, fontSize: 14 }}><NomeCliente id={o.cliente_id} fallback="Cliente" /></div>
                 <div style={{ fontSize: 12, color: '#6b7280', display: 'flex', justifyContent: 'space-between', gap: 6 }}><span>{o.numero}{f?.modelo ? ' · ' + f.modelo : ''}</span><Badge label={st[0]} color={st[1]} /></div>
               </div>);
           })}

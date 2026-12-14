@@ -5,7 +5,7 @@ import { TIPOS_ATENDIMENTO } from './tiposAtendimento.js';
 import { calcularAlertas } from './FluxoPainel.jsx';
 import { TarefasPorAgenda } from './CentralTarefas.jsx';
 import { finLiberada } from './PortaoFinanceira.jsx';
-import { Badge, Card, BtnSecondary, fmtDate, fmtDateTime } from './ui.jsx';
+import { Badge, Card, BtnSecondary, fmtDate, fmtDateTime, NomeCliente } from './ui.jsx';
 
 // Painel em fluxograma: esteiras (serviços, infoprodutos e produtos), entregas e bancos de dados. Somente leitura.
 const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -206,7 +206,7 @@ export default function Painel({ os = [], clientes = [], leads = [], agenda = []
           {listaNo.map(({ o, slug, alertas }) => (
             <div key={o.id} style={linha}>
               <div style={{ flex: 1, minWidth: 220 }}>
-                <div style={{ fontWeight: 700, fontSize: 14 }}>{o.numero || 'OS'} · {nome(o.cliente_id) || 'Cliente'}</div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>{o.numero || 'OS'} · <NomeCliente id={o.cliente_id} fallback="Cliente" /></div>
                 <div style={{ fontSize: 12, color: '#6b7280' }}>{rotuloServico(o)} · {ROTULO_ETAPA[slug]}{o.data_entrega_prevista ? ` · entrega ${fmtDate(o.data_entrega_prevista)}` : ''}</div>
                 {alertas.map(a => <div key={a.texto} style={{ fontSize: 12, fontWeight: 600, color: a.nivel === 'alto' ? '#b91c1c' : '#b45309' }}>{a.texto}</div>)}
               </div>
@@ -235,7 +235,7 @@ export default function Painel({ os = [], clientes = [], leads = [], agenda = []
               <div style={{ marginTop: 8 }}>
                 {meus.filter(etapaAberta.filtro).map(i => (
                   <div key={i.id} style={linha}>
-                    <div style={{ fontSize: 13 }}><b>{i.nome || nome(i.cliente_id) || 'Sem nome'}</b> · desde {fmtDate(i.entregue_em || i.comprado_em || i.created_at)}{i.ia_status ? ` · dossiê: ${i.ia_status}` : ''}</div>
+                    <div style={{ fontSize: 13 }}><b><NomeCliente id={i.cliente_id} nome={i.nome || nome(i.cliente_id)} telefone={i.telefone} fallback="Sem nome" /></b> · desde {fmtDate(i.entregue_em || i.comprado_em || i.created_at)}{i.ia_status ? ` · dossiê: ${i.ia_status}` : ''}</div>
                     <BtnSecondary small onClick={() => onNavegar('infoprodutos')}>Abrir Infoprodutos</BtnSecondary>
                   </div>
                 ))}
@@ -273,7 +273,7 @@ export default function Painel({ os = [], clientes = [], leads = [], agenda = []
           {agendaHoje.length === 0 && <div style={{ color: '#9ca3af', fontSize: 13, marginTop: 8 }}>Sem eventos hoje.</div>}
           {agendaHoje.map(a => (
             <div key={a.id} style={linha}>
-              <div style={{ fontSize: 13 }}><b>{fmtDateTime(a.data_hora).slice(-5)}</b> · {nome(a.cliente_id) || a.titulo || 'Compromisso'}</div>
+              <div style={{ fontSize: 13 }}><b>{fmtDateTime(a.data_hora).slice(-5)}</b> · {nome(a.cliente_id) ? <NomeCliente id={a.cliente_id} /> : (a.titulo || 'Compromisso')}</div>
               <span style={{ fontSize: 12, color: '#6b7280' }}>{TIPOS_ATENDIMENTO[a.tipo]?.label || ROTULO_ETAPA[a.tipo] || a.titulo || a.tipo}</span>
             </div>
           ))}

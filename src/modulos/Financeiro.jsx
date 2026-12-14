@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabaseClient.js';
 import PortaoFinanceira, { finLiberada, travarFinanceira } from './PortaoFinanceira.jsx';
-import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Campo, Aviso, Drawer, fmtDate, erroDeSchema, SeletorCliente, semAcento } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Campo, Aviso, Drawer, fmtDate, erroDeSchema, SeletorCliente, semAcento, NomeCliente } from './ui.jsx';
 
 // Financeiro real: lê financeiro_receber (gerado por Orçamento/OS/Pedido), financeiro_pagar,
 // fornecedores e pagamentos_cakto (vendas online). Fica atrás da mesma senha da Agenda Financeira.
@@ -304,7 +304,7 @@ function FinanceiroAberto({ clientes, os, onTravar }) {
           {filtra(receber, filtroRec).map(r => (
             <Card key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 10, flexWrap: 'wrap', borderLeft: `4px solid ${r.status === 'pago' ? '#22c55e' : vencida(r) ? '#ef4444' : '#f59e0b'}` }}>
               <div style={{ minWidth: 220 }}>
-                <div style={{ fontWeight: 600 }}>{nomeCli(r.cliente_id) || r.descricao || 'Lançamento'}</div>
+                <div style={{ fontWeight: 600 }}>{nomeCli(r.cliente_id) ? <NomeCliente id={r.cliente_id} /> : (r.descricao || 'Lançamento')}</div>
                 <div style={{ fontSize: 13, color: '#6b7280' }}>{[numOS(r.ordem_servico_id), r.descricao, r.parcela, r.forma === 'crediario' ? 'Crediário' : (FORMAS[r.forma] || r.forma), rotReceber[r.categoria] || r.categoria, rotDeps[r.departamento]].filter(Boolean).join(' · ')}</div>
                 <div style={{ fontSize: 12, color: vencida(r) ? '#dc2626' : '#9ca3af' }}>Venc.: {fmtDate(r.data_vencimento)}{r.pago_em ? ` · recebido em ${fmtDate(r.pago_em)}` : ''}</div>
               </div>
@@ -348,7 +348,7 @@ function FinanceiroAberto({ clientes, os, onTravar }) {
             const cor = CAKTO_PAGO.some(s => st.includes(s)) ? '#22c55e' : CAKTO_ESTORNO.some(s => st.includes(s)) ? '#ef4444' : '#9ca3af';
             return (
               <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid #f3f4f6', gap: 10, flexWrap: 'wrap' }}>
-                <div><b>{c.produto || 'Produto'}</b><div style={{ fontSize: 12, color: '#6b7280' }}>{[c.nome || nomeCli(c.cliente_id), FORMAS[c.metodo] || c.metodo, fmtDate(c.created_at)].filter(Boolean).join(' · ')}</div></div>
+                <div><b>{c.produto || 'Produto'}</b><div style={{ fontSize: 12, color: '#6b7280' }}>{(c.nome || nomeCli(c.cliente_id)) && <><NomeCliente id={c.cliente_id} nome={c.nome || nomeCli(c.cliente_id)} telefone={c.telefone} /> · </>}{[FORMAS[c.metodo] || c.metodo, fmtDate(c.created_at)].filter(Boolean).join(' · ')}</div></div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><b>{brl(c.valor)}</b><Badge label={c.status || c.evento || '—'} color={cor} /></div>
               </div>);
           })}

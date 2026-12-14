@@ -4,7 +4,7 @@ import { enviarWhatsApp, abrirChamadaWhatsApp, msgConfirmacaoEvento, whatsappCon
 import { criarAtividadeDaEtapa } from '../lib/api.js';
 import { alertarJuliana, alertaConfigurado } from '../lib/meet.js';
 import PortaoFinanceira, { finLiberada, travarFinanceira } from './PortaoFinanceira.jsx';
-import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Drawer, Campo, Aviso, ClienteRapido, fmtDate, erroDeSchema } from './ui.jsx';
+import { Badge, Card, BtnPrimary, BtnSecondary, BtnDanger, TabBar, Drawer, Campo, Aviso, ClienteRapido, fmtDate, erroDeSchema, NomeCliente } from './ui.jsx';
 import { depsDe, ehNota } from '../lib/atribuicao.js';
 import { FormCancelamento, RelatorioCancelamentos, lerCancelamento, comCancelamento } from './Cancelamentos.jsx';
 
@@ -379,7 +379,7 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
                   <Card key={a.id} onClick={() => abrirEvento(a)} style={{ display: 'flex', gap: 16, alignItems: 'center', cursor: 'pointer' }}>
                     <div style={{ width: 4, height: 56, borderRadius: 2, background: t.cor, flexShrink: 0 }} />
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 700 }}>{hora(a.dt)} · {c?.nome || t.label}</div>
+                      <div style={{ fontWeight: 700 }}>{hora(a.dt)} · {c ? <NomeCliente cliente={c} /> : t.label}</div>
                       <div style={{ fontSize: 13, color: '#6b7280' }}>{t.label}{a.local ? ' · ' + a.local : ''}</div>
                     </div>
                     {iconeEnviar(a, 15)}
@@ -399,7 +399,7 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
                 <Card key={a.id} onClick={() => abrirEvento(a)} style={{ display: 'flex', gap: 14, alignItems: 'center', cursor: 'pointer', padding: 14 }}>
                   <div style={{ width: 4, height: 40, borderRadius: 2, background: t.cor }} />
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 600 }}>{c?.nome || t.label} <span style={{ fontWeight: 400, color: '#6b7280' }}>· {t.label}</span></div>
+                    <div style={{ fontWeight: 600 }}>{c ? <NomeCliente cliente={c} /> : t.label} <span style={{ fontWeight: 400, color: '#6b7280' }}>· {t.label}</span></div>
                     <div style={{ fontSize: 12, color: '#9ca3af' }}>{new Date(a.dt).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</div>
                   </div>
                   {iconeEnviar(a, 14)}
@@ -421,7 +421,7 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
             return (
               <Card key={o.id} style={{ marginBottom: 8 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <div><strong>{o.numero}</strong> · {c?.nome || '—'} <span style={{ color: '#9ca3af', fontSize: 12 }}>{o.descricao}</span>
+                  <div><strong>{o.numero}</strong> · <NomeCliente cliente={c} fallback="—" /> <span style={{ color: '#9ca3af', fontSize: 12 }}>{o.descricao}</span>
                     <div style={{ fontSize: 12, color: '#6b7280', marginTop: 2 }}>{prox ? `Horário: ${new Date(prox.data_hora).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : 'Sem horário marcado'}</div></div>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     {prox && <Badge label={prox.status === 'confirmado' ? 'Confirmado' : 'Aguardando confirmação'} color={prox.status === 'confirmado' ? '#16a34a' : '#f59e0b'} />}
