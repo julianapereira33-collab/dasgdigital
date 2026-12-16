@@ -4,7 +4,7 @@ import { Badge, Card, BtnPrimary, BtnSecondary, Aviso, Drawer, Campo } from './u
 
 // Cadastro dos serviços (tabela "servicos"). Não há exclusão: um serviço que saiu fica inativo, para o histórico continuar.
 const CATEGORIAS = [{ value: 'atendimento', label: 'Atendimento' }, { value: 'infoproduto', label: 'Infoproduto (digital)' }];
-const TIPOS = [['orcamento', 'Orçamento'], ['orientacao_tecido', 'Orientação de tecido'], ['consultivo', 'Consultivo'], ['completo', 'Completo'], ['cerimonial', 'Cerimonial'], ['my_personal_stylist', 'My Personal Stylist']].map(([value, label]) => ({ value, label }));
+const TIPOS = [['orcamento', 'Orçamento'], ['orientacao_tecido', 'Orientação de tecido'], ['consultivo', 'Consultivo'], ['completo', 'Completo'], ['cerimonial', 'Cerimonial'], ['my_personal_stylist', 'My Personal Stylist'], ['curadoria_marcacao', 'Curadoria de Marcação'], ['curadoria_solucoes', 'Curadoria Criativa']].map(([value, label]) => ({ value, label }));
 // estes dois também têm preço e link na tabela de infoprodutos
 const INFOPRODUTO = { raio_x: 'raio_x', my_paleta: 'minha_paleta' };
 const brl = (v) => Number(v) ? Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Gratuito';
