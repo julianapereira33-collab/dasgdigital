@@ -53,13 +53,15 @@ export async function carregarItensAtendimento() {
   return { itens, erro: cat.error?.message || prod.error?.message || '' };
 }
 
+// Curadoria de Marcação e Curadoria Criativa: serviços do Ateliê no catálogo
+const SERVICOS_DO_ATELIE = ['SRV-018', 'SRV-030'];
 // Departamento sugerido pelo item escolhido
 export function depSugerido(item) {
   if (!item) return '';
   if (item.tipo === 'infoproduto') return 'digital';
   if (item.tipo === 'curso') return 'escola';
   if (item.tipo === 'produto') return /tecido|tec-/i.test(`${item.grupo} ${item.ref}`) ? 'textil' : 'pret_a_porter';
-  if (item.grupo === 'atelie') return 'atelie';
+  if (item.grupo === 'atelie' || SERVICOS_DO_ATELIE.includes(item.ref)) return 'atelie';
   return 'consultoria';
 }
 
