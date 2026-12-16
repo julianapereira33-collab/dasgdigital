@@ -16,6 +16,9 @@ const TIPOS = {
   orientacao_tecido: { label: 'Curadoria de Tecidos', cor: '#7c3aed', dep: 'clientes' },
   cerimonial: { label: 'Minha Assessora de Imagem', cor: '#be185d', dep: 'clientes' },
   my_personal_stylist: { label: 'Minha Estilista', cor: '#6d28d9', dep: 'clientes', meet: true },
+  // curadorias do Ateliê: atendimento com cliente (evento: true), na agenda do Ateliê
+  curadoria_marcacao: { label: 'Curadoria de Marcação', cor: '#0891b2', dep: 'atelie', evento: true },
+  curadoria_solucoes: { label: 'Curadoria Criativa', cor: '#0e7490', dep: 'atelie', evento: true },
   // tipos antigos: só para eventos já existentes, não aparecem ao criar
   consultoria_express: { label: 'Atendimento (antigo)', cor: '#c4a45a', dep: 'clientes', meet: true, legado: true },
   personal_stylist: { label: 'Personal Stylist (antigo)', cor: '#8b5cf6', dep: 'clientes', meet: true, legado: true },
@@ -55,7 +58,7 @@ export const DEPARTAMENTOS = {
   financeira: { label: 'Financeira (com senha)', curto: 'Financeira', cor: '#0f766e' },
   tissu: { label: 'Das G Tissu (tecidos)', curto: 'Das G Tissu', cor: '#7c3aed' },
 };
-export const TIPOS_ATENDIMENTO_AGENDA = ['completo', 'consultivo', 'orcamento', 'orientacao_tecido', 'cerimonial', 'my_personal_stylist', 'consultoria_express', 'personal_stylist'];
+export const TIPOS_ATENDIMENTO_AGENDA = ['completo', 'consultivo', 'orcamento', 'orientacao_tecido', 'cerimonial', 'my_personal_stylist', 'curadoria_marcacao', 'curadoria_solucoes', 'consultoria_express', 'personal_stylist'];
 const depDe = (x) => DEPARTAMENTOS[x?.departamento] ? x.departamento : (TIPOS[x?.tipo]?.dep || 'adm');
 // Usados pelo Painel dos departamentos (AgendaPainel.jsx).
 export const depDoEvento = depDe;
@@ -143,7 +146,11 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
   function editarEvento(patch) {
     setEvento(prev => {
       const novo = { ...prev, ...patch };
-      if (patch.tipo && TIPOS[patch.tipo] && !prev.id) novo.gerarMeet = !!TIPOS[patch.tipo].meet;
+      if (patch.tipo && TIPOS[patch.tipo] && !prev.id) {
+        novo.gerarMeet = !!TIPOS[patch.tipo].meet;
+        // a agenda acompanha o departamento do tipo (dá para trocar depois)
+        if (TIPOS[patch.tipo].dep !== TIPOS[prev.tipo]?.dep) novo.departamento = TIPOS[patch.tipo].dep;
+      }
       if (!novo.msgEditada) novo.mensagem = montarMensagem(novo);
       return novo;
     });
@@ -466,7 +473,7 @@ export default function AgendaTarefas({ agenda, tarefas, clientes, os, quizEnvio
             {aviso && <Aviso tipo="ok">{aviso}</Aviso>}
             {evento.id && <div style={{ marginBottom: 14 }}><Badge label={(STATUS_EVENTO[evento.status] || STATUS_EVENTO.agendado).label} color={(STATUS_EVENTO[evento.status] || STATUS_EVENTO.agendado).cor} />{evento.confirmacao_enviada_em && <span style={{ fontSize: 12, color: '#9ca3af', marginLeft: 8 }}>confirmação enviada em {new Date(evento.confirmacao_enviada_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>}</div>}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <Campo label="Tipo" value={evento.tipo} onChange={v => editarEvento({ tipo: v })} options={Object.entries(TIPOS).filter(([k, t]) => (t.dep === 'clientes' && !t.legado) || k === evento.tipo).map(([value, t]) => ({ value, label: t.label }))} />
+              <Campo label="Tipo" value={evento.tipo} onChange={v => editarEvento({ tipo: v })} options={Object.entries(TIPOS).filter(([k, t]) => ((t.dep === 'clientes' || t.evento) && !t.legado) || k === evento.tipo).map(([value, t]) => ({ value, label: t.label }))} />
               <Campo label="Agenda (departamento)" value={evento.departamento} onChange={v => editarEvento({ departamento: v })} options={Object.entries(DEPARTAMENTOS).filter(([k]) => !bloqueado(k)).map(([value, d]) => ({ value, label: d.label }))} />
             </div>
             <ClienteRapido label="Cliente *" clientes={clientes} value={evento.cliente_id} onChange={v => editarEvento({ cliente_id: v, ordem_servico_id: '' })} onRecarregar={onRecarregar} origem="agenda" />
