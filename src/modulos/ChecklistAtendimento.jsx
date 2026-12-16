@@ -9,7 +9,7 @@ import { Badge, Card, BtnPrimary, BtnSecondary, Campo, Aviso, fmtDateTime, erroD
 // Cada passo tem o botão que dispara a mensagem pelo WhatsApp e o status fica salvo na OS/agenda/quiz,
 // então aparece na ficha da cliente e na Consultoria.
 
-const TIPOS_CONSULTORIA = ['completo', 'consultivo', 'orcamento', 'orientacao_tecido', 'cerimonial', 'my_personal_stylist', 'consultoria_express', 'personal_stylist'];
+const TIPOS_CONSULTORIA = ['completo', 'consultivo', 'orcamento', 'orientacao_tecido', 'cerimonial', 'my_personal_stylist', 'curadoria_marcacao', 'curadoria_solucoes', 'consultoria_express', 'personal_stylist'];
 const primeiroNome = (n) => (n || '').split(' ')[0] || 'tudo bem';
 const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
